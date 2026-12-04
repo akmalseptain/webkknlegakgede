@@ -33,6 +33,7 @@ jobs:
       - name: Build static export for GitHub Pages
         env:
           NEXT_PUBLIC_BASE_PATH: /webkknlegakgede
+          NEXT_PUBLIC_SYNC_API_URL: ${{ vars.NEXT_PUBLIC_SYNC_API_URL }}
         run: npm run build
 
       - name: Configure Pages

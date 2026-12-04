@@ -22,6 +22,7 @@ import {
   downloadBinaryFile,
   downloadTextFile,
   exportPortalSqliteBytes,
+  formatUpdatedTimestamp,
   getAttendanceServerSnapshot,
   getAttendanceSnapshot,
   getReportsServerSnapshot,
@@ -35,7 +36,8 @@ import {
   getWeighLogsServerSnapshot,
   getWeighLogsSnapshot,
   initPortalSqlite,
-  mergePortalSqliteFile,
+  mergePortalUploadedFile,
+  overwriteLocalCsvFile,
   removeAttendanceBackup,
   removeReportMaterial,
   removeResidentRecord,
@@ -150,6 +152,7 @@ export function FieldOperationsHub({
     Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"]))
   );
   const [presensiError, setPresensiError] = useState<string | null>(null);
+  const [showRawCsv, setShowRawCsv] = useState(false);
 
   // Module 3: Bahan buat laporan form state
   const [reportTitle, setReportTitle] = useState("");
@@ -335,18 +338,17 @@ export function FieldOperationsHub({
     if (!file) return;
     setSqliteActionError(null);
     try {
-      const buffer = await file.arrayBuffer();
-      const summary = await mergePortalSqliteFile(new Uint8Array(buffer));
+      const summary = await mergePortalUploadedFile(file);
       onAnnounce(
-        `Gabung file SQLite selesai: ${summary.added} baris baru, ${summary.updated} diperbarui.`
+        `Gabung file selesai: ${summary.added} baris baru, ${summary.updated} diperbarui.`
       );
     } catch (err) {
       setSqliteActionError(
         err instanceof Error
           ? err.message
-          : "Berkas bukan database SQLite (.sqlite) yang valid."
+          : "Berkas bukan database SQLite (.sqlite) atau CSV yang valid."
       );
-      onAnnounce("Gagal menggabungkan file SQLite.");
+      onAnnounce("Gagal menggabungkan file SQLite atau CSV.");
     } finally {
       if (sqliteUploadInputRef.current) {
         sqliteUploadInputRef.current.value = "";
@@ -441,7 +443,17 @@ export function FieldOperationsHub({
     const csv = serializeAttendanceCsv(attendanceRecords);
     downloadTextFile("presensi-kkn03.csv", csv, "text/csv;charset=utf-8");
     onAnnounce(
-      "Salinan presensi berhasil diunduh ke format CSV dari database SQLite."
+      "Salinan lengkap presensi-kkn03.csv diunduh dari database SQLite."
+    );
+  }
+
+  async function handleOverwriteLocalCsv() {
+    const csv = serializeAttendanceCsv(attendanceRecords);
+    const usedPicker = await overwriteLocalCsvFile(csv);
+    onAnnounce(
+      usedPicker
+        ? "File lokal presensi-kkn03.csv berhasil ditimpa tanpa membuat file baru."
+        : "File presensi-kkn03.csv diunduh."
     );
   }
 
@@ -567,7 +579,7 @@ export function FieldOperationsHub({
                 ref={sqliteUploadInputRef}
                 id="sqlite-merge-input"
                 type="file"
-                accept=".sqlite,.db,application/x-sqlite3,application/vnd.sqlite3"
+                accept=".sqlite,.db,.csv,text/csv,application/x-sqlite3,application/vnd.sqlite3"
                 onChange={handleMergeSqliteFile}
                 className="sr-only"
               />
@@ -575,7 +587,7 @@ export function FieldOperationsHub({
                 htmlFor="sqlite-merge-input"
                 className={styles.secondaryBtn}
               >
-                Gabung File .sqlite
+                Gabung .sqlite / .csv
               </label>
 
               <button
@@ -1273,7 +1285,8 @@ export function FieldOperationsHub({
                     </h3>
                     <p className={styles.panelLead}>
                       Tersimpan otomatis ke database SQLite statis (kkn03.sqlite)
-                      di atas tanpa perlu memasukkan tautan atau token.
+                      dan ditampilkan utuh ke 1 tabel CSV di bawah tanpa perlu
+                      memasukkan tautan atau token.
                     </p>
                   </div>
                   <div className={styles.actionRowWrap}>
@@ -1295,7 +1308,7 @@ export function FieldOperationsHub({
                     </h4>
                     <p className={styles.emptyDesc}>
                       Catat kehadiran 11 anggota di sebelah kiri atau gunakan
-                      Gabung File .sqlite pada panel database di atas.
+                      Gabung .sqlite / .csv pada panel database di atas.
                     </p>
                   </div>
                 ) : (
@@ -1342,9 +1355,10 @@ export function FieldOperationsHub({
                           </div>
                           <h4 className={styles.draftTitle}>{rec.activity}</h4>
                           <p className={styles.draftMeta}>
-                            Dicatat oleh {rec.recordedBy} · Hadir {hadirCount} ·
-                            Izin {izinNames.length} · Berhalangan{" "}
-                            {absentNames.length}
+                            Dicatat oleh {rec.recordedBy} · Diperbarui{" "}
+                            {formatUpdatedTimestamp(rec.updatedAtIso, rec.dateIso)}{" "}
+                            · Hadir {hadirCount} · Izin {izinNames.length} ·
+                            Berhalangan {absentNames.length}
                           </p>
                           {(izinNames.length > 0 || absentNames.length > 0) && (
                             <p className={styles.wasteBodyText}>
@@ -1362,6 +1376,118 @@ export function FieldOperationsHub({
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Full 16-Column Live 1-CSV Preview Table */}
+            <div className={styles.surfacePanel} style={{ marginTop: 20 }}>
+              <div className={styles.panelHeaderSplit}>
+                <div>
+                  <h3 className={styles.panelHeading}>
+                    Tabel Lengkap 1 File CSV: presensi-kkn03.csv (
+                    {attendanceRecords.length} Baris)
+                  </h3>
+                  <p className={styles.panelLead}>
+                    Seluruh kolom tanggal, waktu update, agenda, pencatat, serta
+                    status ke-11 anggota tampil terbuka agar mudah diperiksa dan
+                    diperbarui di baris yang sama tanpa membuat file baru.
+                  </p>
+                </div>
+
+                <div className={styles.actionRowWrap}>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    aria-expanded={showRawCsv}
+                    onClick={() => setShowRawCsv((prev) => !prev)}
+                  >
+                    {showRawCsv ? "Tutup Teks CSV" : "Lihat Teks CSV"}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    disabled={attendanceRecords.length === 0}
+                    onClick={handleOverwriteLocalCsv}
+                  >
+                    Timpa 1 File CSV Lokal
+                  </button>
+                </div>
+              </div>
+
+              <div className={styles.tableScrollWrap}>
+                <table className={styles.dataTable}>
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Update Terakhir</th>
+                      <th>Kegiatan</th>
+                      <th>Pencatat</th>
+                      {TEAM_MEMBERS.map((member) => (
+                        <th key={member.id}>{member.name}</th>
+                      ))}
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attendanceRecords.length === 0 ? (
+                      <tr>
+                        <td colSpan={4 + TEAM_MEMBERS.length + 1}>
+                          Belum ada baris sesi di tabel presensi-kkn03.csv.
+                          Simpan sesi lewat formulir di atas untuk langsung
+                          mengisi tabel ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      attendanceRecords.map((rec) => (
+                        <tr key={`csv-${rec.id}`}>
+                          <td>{rec.dateIso}</td>
+                          <td>
+                            {formatUpdatedTimestamp(
+                              rec.updatedAtIso,
+                              rec.dateIso
+                            )}
+                          </td>
+                          <td>{rec.activity}</td>
+                          <td>{rec.recordedBy}</td>
+                          {TEAM_MEMBERS.map((member) => {
+                            const status =
+                              rec.entries.find((e) => e.memberId === member.id)
+                                ?.status ?? "Hadir";
+                            const badgeClass =
+                              status === "Hadir"
+                                ? styles.statusBadgeSuccess
+                                : status === "Izin"
+                                  ? styles.statusBadgeAmber
+                                  : styles.statusBadgeError;
+                            return (
+                              <td key={`${rec.id}-${member.id}`}>
+                                <span className={badgeClass}>{status}</span>
+                              </td>
+                            );
+                          })}
+                          <td>
+                            <button
+                              type="button"
+                              className={styles.secondaryBtn}
+                              onClick={() => handleStartEditAttendance(rec)}
+                            >
+                              Edit
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {showRawCsv && (
+                <pre
+                  aria-label="Isi teks mentah file presensi-kkn03.csv"
+                  className={styles.csvRawPre}
+                >
+                  {serializeAttendanceCsv(attendanceRecords)}
+                </pre>
+              )}
             </div>
           </div>
         )}

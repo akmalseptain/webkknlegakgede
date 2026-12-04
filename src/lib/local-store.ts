@@ -7,7 +7,9 @@ import {
 import {
   downloadBinaryFile,
   exportActiveSqliteBytes,
+  hasCloudSyncEndpoint,
   initializeStaticSqlite,
+  mergeAttendanceRowsIntoActiveSqlite,
   type MergeSummary,
   mergeSqliteFileBytes,
   runSqliteMutation,
@@ -16,7 +18,7 @@ import {
   syncStaticSqliteFromServer,
 } from "./sqlite-db";
 
-export { downloadBinaryFile };
+export { downloadBinaryFile, hasCloudSyncEndpoint };
 
 export type ThemeMode = "light" | "dark";
 
@@ -224,6 +226,27 @@ function migrateLegacyLocalStorageIfPresent(): boolean {
   return migrated;
 }
 
+async function fetchStaticAttendanceCsvRowsSafe(): Promise<AttendanceBackupRecord[]> {
+  try {
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    const res = await fetch(`${basePath}/presensi-kkn03.csv`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const text = await res.text();
+    return parseAttendanceCsv(text);
+  } catch {
+    return [];
+  }
+}
+
+function getReadyModeNote(): string {
+  if (hasCloudSyncEndpoint()) {
+    return "Database SQLite Statis (kkn03.sqlite) & Sinkron Lintas Perangkat aktif: semua pembaruan langsung terlihat di setiap perangkat.";
+  }
+  return "Mode Statis Peramban (kkn03.sqlite & presensi-kkn03.csv): tersimpan otomatis di peramban ini dan dapat menimpa 1 file lokal tanpa tautan.";
+}
+
 export async function initPortalSqlite(): Promise<void> {
   if (typeof window === "undefined") return;
   if (sqliteStatus === "ready") return;
@@ -232,12 +255,16 @@ export async function initPortalSqlite(): Promise<void> {
   notifyListeners();
 
   try {
-    const snapshot = await initializeStaticSqlite();
+    let snapshot = await initializeStaticSqlite();
+    const csvRows = await fetchStaticAttendanceCsvRowsSafe();
+    if (csvRows.length > 0) {
+      const merged = await mergeAttendanceRowsIntoActiveSqlite(csvRows);
+      snapshot = merged.snapshot;
+    }
     applySnapshot(snapshot);
     migrateLegacyLocalStorageIfPresent();
     sqliteStatus = "ready";
-    sqliteNote =
-      "Database SQLite Statis Aktif (kkn03.sqlite). Tersimpan otomatis di peramban tanpa perlu memasukkan tautan atau token.";
+    sqliteNote = getReadyModeNote();
   } catch {
     sqliteStatus = "error";
     sqliteNote =
@@ -252,15 +279,27 @@ export async function syncPortalSqlite(): Promise<MergeSummary> {
   notifyListeners();
 
   try {
-    const { snapshot, summary } = await syncStaticSqliteFromServer();
-    applySnapshot(snapshot);
+    const first = await syncStaticSqliteFromServer();
+    let finalSnapshot = first.snapshot;
+    let totalAdded = first.summary.added;
+    let totalUpdated = first.summary.updated;
+
+    const csvRows = await fetchStaticAttendanceCsvRowsSafe();
+    if (csvRows.length > 0) {
+      const csvRes = await mergeAttendanceRowsIntoActiveSqlite(csvRows);
+      finalSnapshot = csvRes.snapshot;
+      totalAdded += csvRes.summary.added;
+      totalUpdated += csvRes.summary.updated;
+    }
+
+    applySnapshot(finalSnapshot);
     sqliteStatus = "ready";
     sqliteNote =
-      summary.added > 0 || summary.updated > 0
-        ? `Sinkron SQLite selesai: ${summary.added} ditambah, ${summary.updated} diperbarui dari kkn03.sqlite.`
-        : "Database SQLite statis (kkn03.sqlite) sudah mutakhir di peramban.";
+      totalAdded > 0 || totalUpdated > 0
+        ? `Sinkron selesai: ${totalAdded} ditambah, ${totalUpdated} diperbarui.`
+        : getReadyModeNote();
     notifyListeners();
-    return summary;
+    return { added: totalAdded, updated: totalUpdated };
   } catch {
     sqliteStatus = "error";
     sqliteNote =
@@ -279,6 +318,24 @@ export async function mergePortalSqliteFile(
   sqliteNote = `Gabung SQLite berhasil: ${summary.added} baris ditambahkan, ${summary.updated} baris diperbarui tanpa menghapus data lama.`;
   notifyListeners();
   return summary;
+}
+
+export async function mergePortalUploadedFile(
+  file: File
+): Promise<MergeSummary> {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".csv") || file.type === "text/csv") {
+    const text = await file.text();
+    const rows = parseAttendanceCsv(text);
+    const { snapshot, summary } = await mergeAttendanceRowsIntoActiveSqlite(rows);
+    applySnapshot(snapshot);
+    sqliteStatus = "ready";
+    sqliteNote = `Gabung CSV berhasil: ${summary.added} sesi ditambahkan, ${summary.updated} sesi diperbarui tanpa menimpa data lama.`;
+    notifyListeners();
+    return summary;
+  }
+  const buffer = await file.arrayBuffer();
+  return mergePortalSqliteFile(new Uint8Array(buffer));
 }
 
 export function exportPortalSqliteBytes(): Uint8Array | null {
@@ -481,6 +538,126 @@ export function removeAttendanceBackup(id: string) {
   notifyListeners();
 }
 
+function splitCsvLines(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field.trim());
+      field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") {
+        i++;
+      }
+      row.push(field.trim());
+      if (row.some((cell) => cell !== "")) {
+        rows.push(row);
+      }
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some((cell) => cell !== "")) {
+    rows.push(row);
+  }
+  return rows;
+}
+
+function normalizeStatus(raw: string | undefined): AttendanceStatus {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (clean === "izin") return "Izin";
+  if (clean === "berhalangan" || clean === "sakit" || clean === "alpha") {
+    return "Berhalangan";
+  }
+  return "Hadir";
+}
+
+export function parseAttendanceCsv(csvText: string): AttendanceBackupRecord[] {
+  const rows = splitCsvLines(csvText.replace(/^\uFEFF/, ""));
+  if (rows.length === 0) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  const dateIdx = headers.indexOf("tanggal");
+  const activityIdx = headers.indexOf("kegiatan");
+  if (dateIdx < 0 || activityIdx < 0) {
+    throw new Error(
+      "Format CSV presensi tidak valid: kolom 'tanggal' dan 'kegiatan' wajib ada."
+    );
+  }
+  const idIdx = headers.indexOf("id");
+  const updatedIdx = headers.indexOf("update_terakhir");
+  const recorderIdx = headers.indexOf("pencatat");
+  const memberCols = TEAM_MEMBERS.map((member) => ({
+    memberId: member.id,
+    colIdx: headers.indexOf(member.name.toLowerCase()),
+  }));
+
+  const parsed: AttendanceBackupRecord[] = [];
+  for (let r = 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const dateIso = cells[dateIdx] ?? "";
+    const activity = cells[activityIdx] ?? "";
+    if (!dateIso || !activity) continue;
+    const rawId = idIdx >= 0 ? cells[idIdx] : "";
+    const slug = activity
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const recordId = rawId || `presensi-${dateIso}-${slug || r}`;
+    const recordedBy =
+      (recorderIdx >= 0 ? cells[recorderIdx] : "") || "Sekretaris";
+    const updatedAtIso =
+      (updatedIdx >= 0 ? cells[updatedIdx] : "") || new Date().toISOString();
+
+    parsed.push({
+      id: recordId,
+      dateIso,
+      activity,
+      recordedBy,
+      updatedAtIso,
+      entries: memberCols.map(({ memberId, colIdx }) => ({
+        memberId,
+        status: normalizeStatus(colIdx >= 0 ? cells[colIdx] : undefined),
+      })),
+    });
+  }
+  return parsed;
+}
+
+export function formatUpdatedTimestamp(
+  updatedAtIso: string | undefined,
+  fallbackDateIso: string
+): string {
+  if (!updatedAtIso) return fallbackDateIso;
+  const parsed = new Date(updatedAtIso);
+  if (Number.isNaN(parsed.getTime())) return fallbackDateIso;
+  const yyyy = parsed.getFullYear();
+  const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+  const dd = String(parsed.getDate()).padStart(2, "0");
+  const hh = String(parsed.getHours()).padStart(2, "0");
+  const min = String(parsed.getMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+}
+
 export function serializeAttendanceCsv(
   records: AttendanceBackupRecord[]
 ): string {
@@ -491,6 +668,7 @@ export function serializeAttendanceCsv(
     [
       "id",
       "tanggal",
+      "update_terakhir",
       "kegiatan",
       "pencatat",
       ...TEAM_MEMBERS.map((member) => member.name),
@@ -498,6 +676,7 @@ export function serializeAttendanceCsv(
     sorted.map((rec) => [
       rec.id,
       rec.dateIso,
+      formatUpdatedTimestamp(rec.updatedAtIso, rec.dateIso),
       rec.activity,
       rec.recordedBy,
       ...TEAM_MEMBERS.map((member) => {
@@ -553,6 +732,51 @@ export function removeReportMaterial(id: string) {
     db.run("DELETE FROM report_materials WHERE id=?", [id]);
   });
   notifyListeners();
+}
+
+interface SavePickerHandle {
+  createWritable(): Promise<{
+    write(data: Blob | string): Promise<void>;
+    close(): Promise<void>;
+  }>;
+}
+
+const savedFileHandles: Record<string, SavePickerHandle> = {};
+
+export async function overwriteLocalCsvFile(content: string): Promise<boolean> {
+  const win = window as unknown as {
+    showSaveFilePicker?: (opts?: unknown) => Promise<SavePickerHandle>;
+  };
+  if (typeof win.showSaveFilePicker !== "function") {
+    downloadTextFile("presensi-kkn03.csv", content, "text/csv;charset=utf-8");
+    return false;
+  }
+  try {
+    let handle = savedFileHandles["presensi-kkn03.csv"];
+    if (!handle) {
+      handle = await win.showSaveFilePicker({
+        suggestedName: "presensi-kkn03.csv",
+        types: [
+          {
+            description: "File CSV Presensi KKN 03",
+            accept: { "text/csv": [".csv"] },
+          },
+        ],
+      });
+      savedFileHandles["presensi-kkn03.csv"] = handle;
+    }
+    const writable = await handle.createWritable();
+    await writable.write(content);
+    await writable.close();
+    return true;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      return true;
+    }
+    delete savedFileHandles["presensi-kkn03.csv"];
+    downloadTextFile("presensi-kkn03.csv", content, "text/csv;charset=utf-8");
+    return false;
+  }
 }
 
 export function downloadTextFile(
