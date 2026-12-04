@@ -31,10 +31,24 @@ export function KknPortal({
   const [manifest, setManifest] = useState<DriveManifest>(initialManifest);
   const [selectedRw, setSelectedRw] = useState<RwCode>("RW 08");
   const [scheduleRwFilter, setScheduleRwFilter] = useState<"Semua" | RwCode>(
-    "Semua"
+    "Semua",
   );
   const [activeMember, setActiveMember] = useState<TeamMember | null>(null);
   const [motionPaused, setMotionPaused] = useState(false);
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean };
+    };
+    const lowEnd =
+      (nav.hardwareConcurrency ?? 8) <= 4 ||
+      (nav.deviceMemory ?? 8) <= 4 ||
+      nav.connection?.saveData === true;
+    if (lowEnd) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- deteksi perangkat hanya tersedia di browser
+      setMotionPaused(true);
+    }
+  }, []);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   useEffect(() => {
@@ -59,7 +73,7 @@ export function KknPortal({
       setLiveAnnouncement(
         next
           ? "Animasi hujan piksel hero dan logo UNIKOM dijeda."
-          : "Animasi hujan piksel hero dan logo UNIKOM diputar kembali."
+          : "Animasi hujan piksel hero dan logo UNIKOM diputar kembali.",
       );
       return next;
     });

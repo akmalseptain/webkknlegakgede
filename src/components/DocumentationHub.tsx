@@ -403,7 +403,9 @@ export function DocumentationHub({
                         {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URLs & external Drive thumbnails use img */}
                         <img
                           referrerPolicy="no-referrer"
-                          src={photo.src}
+                          src={photo.src.replace("sz=w1000", "sz=w480")}
+                          loading="lazy"
+                          decoding="async"
                           alt={`Dokumentasi ${photo.rw}: ${photo.title}`}
                           width={640}
                           height={480}

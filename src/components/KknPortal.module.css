@@ -3149,3 +3149,14 @@
   min-height: 44px;
   cursor: pointer;
 }
+
+@media (max-width: 640px) {
+  .floatingHeaderScrolled {
+    backdrop-filter: none;
+    background-color: var(--background);
+  }
+
+  .photoImage {
+    transition: none;
+  }
+}
