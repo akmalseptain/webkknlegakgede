@@ -3,7 +3,12 @@
 import { useEffect, useRef } from "react";
 import { DRIVE_FOLDERS, type TeamMember } from "@/data/kkn-data";
 import { trapModalFocus } from "@/lib/focus-trap";
-import { CloseIcon, ExternalArrowIcon, FolderIcon } from "./Icons";
+import {
+  CloseIcon,
+  ExternalArrowIcon,
+  FolderIcon,
+  InstagramIcon,
+} from "./Icons";
 import styles from "./KknPortal.module.css";
 
 interface MemberModalProps {
@@ -102,6 +107,19 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
             <span>Buka Folder {folderTarget.name}</span>
             <ExternalArrowIcon />
           </a>
+          {member.instagram && (
+            <a
+              href={`https://www.instagram.com/${member.instagram}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.secondaryBtn}
+              style={{ textDecoration: "none" }}
+            >
+              <InstagramIcon />
+              <span>@{member.instagram}</span>
+              <ExternalArrowIcon />
+            </a>
+          )}
           <button
             type="button"
             className={styles.secondaryBtn}

@@ -166,7 +166,7 @@ export function FieldOperationsHub({
   );
   const [presensiDate, setPresensiDate] = useState(todayIsoDate);
   const [presensiActivity, setPresensiActivity] = useState("");
-  const [presensiRecorder, setPresensiRecorder] = useState("Peka");
+  const [presensiRecorder, setPresensiRecorder] = useState("Putri");
   const [presensiStatuses, setPresensiStatuses] = useState<
     Record<string, AttendanceStatus>
   >(() =>

@@ -6,7 +6,12 @@ import {
   type RoleCategory,
   type TeamMember,
 } from "@/data/kkn-data";
-import { CloseIcon, SearchIcon } from "./Icons";
+import {
+  CloseIcon,
+  ExternalArrowIcon,
+  InstagramIcon,
+  SearchIcon,
+} from "./Icons";
 import styles from "./KknPortal.module.css";
 
 type FilterValue = "semua" | RoleCategory;
@@ -41,6 +46,7 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
         member.primaryRole,
         member.secondaryRole ?? "",
         member.rwCoverage ?? "",
+        member.instagram ? `@${member.instagram}` : "",
       ]
         .join(" ")
         .toLowerCase();
@@ -59,42 +65,62 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
 
   function renderMemberButton(member: TeamMember, isLeaderCard: boolean) {
     return (
-      <button
+      <article
         key={member.id}
-        type="button"
-        onClick={() => onSelectMember(member)}
-        className={`${styles.memberCardBtn} ${
+        className={`${styles.memberCardShell} ${
           isLeaderCard ? styles.leaderCardBtn : ""
         }`}
       >
-        <div className={styles.memberTop}>
-          <span
-            className={`${styles.monogram} ${
-              isLeaderCard ? "" : styles.monogramAlt
-            }`}
-            aria-hidden="true"
-          >
-            {member.initials}
-          </span>
-          <div className={styles.memberIdentity}>
-            <span className={styles.memberName}>{member.name}</span>
-            <span className={styles.memberRole}>{member.primaryRole}</span>
-          </div>
-        </div>
-
-        <p className={styles.memberSummary}>{member.summary}</p>
-
-        <div className={styles.memberMetaRow}>
-          {member.secondaryRole ? (
-            <span className={styles.roleTag}>{member.secondaryRole}</span>
-          ) : (
-            <span className={styles.roleTag}>
-              {member.rwCoverage ?? "Divisi Kelompok 3"}
+        <button
+          type="button"
+          onClick={() => onSelectMember(member)}
+          className={styles.memberCardBodyBtn}
+        >
+          <div className={styles.memberTop}>
+            <span
+              className={`${styles.monogram} ${
+                isLeaderCard ? "" : styles.monogramAlt
+              }`}
+              aria-hidden="true"
+            >
+              {member.initials}
             </span>
-          )}
-          <span className={styles.memberDetailHint}>Buka profil</span>
-        </div>
-      </button>
+            <div className={styles.memberIdentity}>
+              <span className={styles.memberName}>{member.name}</span>
+              <span className={styles.memberRole}>{member.primaryRole}</span>
+            </div>
+          </div>
+
+          <p className={styles.memberSummary}>{member.summary}</p>
+
+          <div className={styles.memberMetaRow}>
+            {member.secondaryRole ? (
+              <span className={styles.roleTag}>{member.secondaryRole}</span>
+            ) : (
+              <span className={styles.roleTag}>
+                {member.rwCoverage ?? "Divisi Kelompok 3"}
+              </span>
+            )}
+            <span className={styles.memberDetailHint}>Buka profil</span>
+          </div>
+        </button>
+
+        {member.instagram && (
+          <div className={styles.memberSocialRow}>
+            <a
+              href={`https://www.instagram.com/${member.instagram}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.instagramLink}
+              aria-label={`Instagram ${member.name} @${member.instagram}`}
+            >
+              <InstagramIcon />
+              <span>@{member.instagram}</span>
+              <ExternalArrowIcon />
+            </a>
+          </div>
+        )}
+      </article>
     );
   }
 

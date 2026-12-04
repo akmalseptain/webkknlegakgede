@@ -749,10 +749,23 @@ export function parseAttendanceCsv(csvText: string): AttendanceBackupRecord[] {
   const idIdx = headers.indexOf("id");
   const updatedIdx = headers.indexOf("update_terakhir");
   const recorderIdx = headers.indexOf("pencatat");
-  const memberCols = TEAM_MEMBERS.map((member) => ({
-    memberId: member.id,
-    colIdx: headers.indexOf(member.name.toLowerCase()),
-  }));
+  const memberCols = TEAM_MEMBERS.map((member) => {
+    const aliases = [member.name.toLowerCase(), member.id.toLowerCase()];
+    if (member.id === "revan") aliases.push("revan", "refan");
+    if (member.id === "peka") aliases.push("peka", "putri", "putri eka");
+    let colIdx = -1;
+    for (const candidate of aliases) {
+      const idx = headers.indexOf(candidate);
+      if (idx >= 0) {
+        colIdx = idx;
+        break;
+      }
+    }
+    return {
+      memberId: member.id,
+      colIdx,
+    };
+  });
 
   const parsed: AttendanceBackupRecord[] = [];
   for (let r = 1; r < rows.length; r++) {

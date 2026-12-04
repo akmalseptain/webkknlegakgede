@@ -561,7 +561,7 @@ export function CourseScheduleSection({
                 Agenda Kegiatan Lapangan &amp; Kelas Warga (RW 08 - RW 11)
               </h3>
               <p className={styles.panelLead}>
-                Terhubung ke folder JADWAL KELAS yang dikelola Sekretaris (Peka
+                Terhubung ke folder JADWAL KELAS yang dikelola Sekretaris (Putri
                 dan Khansa). Diperiksa dari Google Drive:{" "}
                 {manifest.folders.jadwalKelas.items.length} file.
               </p>
@@ -712,7 +712,7 @@ export function CourseScheduleSection({
                     className={styles.fieldInput}
                   >
                     <option value="RW 08">RW 08 (Akmal)</option>
-                    <option value="RW 09">RW 09 (Revan)</option>
+                    <option value="RW 09">RW 09 (Refan)</option>
                     <option value="RW 10">RW 10 (Abdul)</option>
                     <option value="RW 11">RW 11 (Gio)</option>
                     <option value="Semua RW">Semua RW</option>
@@ -759,7 +759,7 @@ export function CourseScheduleSection({
                     type="text"
                     value={draftPic}
                     onChange={(e) => setDraftPic(e.target.value)}
-                    placeholder="Akmal / Peka"
+                    placeholder="Akmal / Putri"
                     className={styles.fieldInput}
                   />
                 </div>

@@ -19,11 +19,11 @@ const SPREADSHEET_ID = "1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU";
 const CSV_FILE_NAME = "presensi-kkn03.csv";
 
 const MEMBER_NAMES = [
-  "Revan",
+  "Refan",
   "Abdul",
   "Akmal",
   "Gio",
-  "Peka",
+  "Putri",
   "Khansa",
   "Najwa",
   "Ken",
@@ -168,9 +168,20 @@ function readAttendanceFromSheet_(ss) {
   if (dateIdx < 0 || activityIdx < 0) return [];
 
   const memberCols = MEMBER_NAMES.map(function (name, idx) {
+    const aliases = [name.toLowerCase(), MEMBER_IDS[idx].toLowerCase()];
+    if (MEMBER_IDS[idx] === "revan") aliases.push("revan", "refan");
+    if (MEMBER_IDS[idx] === "peka") aliases.push("peka", "putri", "putri eka");
+    let colIdx = -1;
+    for (let a = 0; a < aliases.length; a++) {
+      const foundIdx = headers.indexOf(aliases[a]);
+      if (foundIdx >= 0) {
+        colIdx = foundIdx;
+        break;
+      }
+    }
     return {
       memberId: MEMBER_IDS[idx],
-      colIdx: headers.indexOf(name.toLowerCase()),
+      colIdx: colIdx,
     };
   });
 

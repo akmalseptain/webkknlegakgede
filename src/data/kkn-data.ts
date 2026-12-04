@@ -6,6 +6,7 @@ export interface TeamMember {
   id: string;
   name: string;
   initials: string;
+  instagram?: string;
   primaryRole: string;
   secondaryRole?: string;
   rwCoverage?: RwCode;
@@ -94,8 +95,9 @@ export const ONLINE_SPREADSHEET = {
 export const TEAM_MEMBERS: TeamMember[] = [
   {
     id: "revan",
-    name: "Revan",
-    initials: "RV",
+    name: "Refan",
+    initials: "RF",
+    instagram: "matssss05",
     primaryRole: "Ketua Kelompok",
     secondaryRole: "Penanggung Jawab RW 09",
     rwCoverage: "RW 09",
@@ -104,7 +106,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
       "Memimpin arah agenda pembelajaran lintas divisi Kelompok 3 sekaligus menjadi penghubung utama kegiatan warga di wilayah RW 09.",
     coordinationWith: [
       "Abdul (Wakil Ketua)",
-      "Peka & Khansa (Sekretaris)",
+      "Putri & Khansa (Sekretaris)",
       "Seluruh PJ RW",
     ],
   },
@@ -112,6 +114,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "abdul",
     name: "Abdul",
     initials: "AB",
+    instagram: "agann_ni",
     primaryRole: "Wakil Ketua",
     secondaryRole: "Penanggung Jawab RW 10",
     rwCoverage: "RW 10",
@@ -119,7 +122,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     summary:
       "Mendampingi ketua dalam pengendalian agenda kelompok serta memegang kendali koordinasi program edukasi lapangan di RW 10.",
     coordinationWith: [
-      "Revan (Ketua)",
+      "Refan (Ketua)",
       "Najwa & Ken (Bendahara)",
       "Ibrahim & Ikram (Humas)",
     ],
@@ -128,13 +131,14 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "akmal",
     name: "Akmal",
     initials: "AK",
+    instagram: "akmalseptain",
     primaryRole: "Penanggung Jawab RW 08",
     rwCoverage: "RW 08",
     categories: ["rw"],
     summary:
       "Mengelola komunikasi jadwal kelas, pendataan kebutuhan belajar warga, dan pelaksanaan program di wilayah RW 08.",
     coordinationWith: [
-      "Revan (Ketua)",
+      "Refan (Ketua)",
       "Ibrahim & Ikram (Humas)",
       "Reza (PDD)",
     ],
@@ -143,6 +147,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "gio",
     name: "Gio",
     initials: "GI",
+    instagram: "gioarta_",
     primaryRole: "Penanggung Jawab RW 11",
     rwCoverage: "RW 11",
     categories: ["rw"],
@@ -150,21 +155,22 @@ export const TEAM_MEMBERS: TeamMember[] = [
       "Mengawal penyusunan agenda kelas serta mendampingi jalannya kegiatan pembelajaran masyarakat di wilayah RW 11.",
     coordinationWith: [
       "Abdul (Wakil Ketua)",
-      "Peka & Khansa (Sekretaris)",
+      "Putri & Khansa (Sekretaris)",
       "Reza (PDD)",
     ],
   },
   {
     id: "peka",
-    name: "Peka",
-    initials: "PK",
+    name: "Putri",
+    initials: "PT",
+    instagram: "pekalestarii",
     primaryRole: "Sekretaris",
     categories: ["inti", "administrasi"],
     summary:
       "Menyusun arsip persuratan, notulensi rapat, dan pengorganisasian folder JADWAL KELAS di Google Drive kelompok.",
     coordinationWith: [
       "Khansa (Rekan Sekretaris)",
-      "Revan (Ketua)",
+      "Refan (Ketua)",
       "PJ RW 08 sampai RW 11",
     ],
   },
@@ -172,12 +178,13 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "khansa",
     name: "Khansa",
     initials: "KH",
+    instagram: "khansazlf_",
     primaryRole: "Sekretaris",
     categories: ["inti", "administrasi"],
     summary:
       "Mengelola administrasi surat, daftar hadir kelas, dan pembaruan jadwal kegiatan bersama rekan sekretaris.",
     coordinationWith: [
-      "Peka (Rekan Sekretaris)",
+      "Putri (Rekan Sekretaris)",
       "Abdul (Wakil Ketua)",
       "Najwa & Ken (Bendahara)",
     ],
@@ -186,20 +193,22 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "najwa",
     name: "Najwa",
     initials: "NJ",
+    instagram: "najwaaitp",
     primaryRole: "Bendahara",
     categories: ["inti", "administrasi"],
     summary:
       "Mengatur pencatatan anggaran, arus kas masuk dan keluar, serta pembukuan kebutuhan alat belajar dan operasional kelompok.",
     coordinationWith: [
       "Ken (Rekan Bendahara)",
-      "Peka & Khansa (Sekretaris)",
-      "Revan (Ketua)",
+      "Putri & Khansa (Sekretaris)",
+      "Refan (Ketua)",
     ],
   },
   {
     id: "ken",
     name: "Ken",
     initials: "KN",
+    instagram: "9499_frost",
     primaryRole: "Bendahara",
     categories: ["inti", "administrasi"],
     summary:
@@ -214,6 +223,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "reza",
     name: "Reza",
     initials: "RZ",
+    instagram: "rabbitsunda",
     primaryRole: "PDD (Publikasi, Dekorasi, dan Dokumentasi)",
     categories: ["media-humas"],
     summary:
@@ -224,6 +234,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "ibrahim",
     name: "Ibrahim",
     initials: "IB",
+    instagram: "m_ibrahim_yusuf",
     primaryRole: "Humas (Hubungan Masyarakat)",
     categories: ["media-humas"],
     summary:
@@ -244,7 +255,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
       "Menyiapkan koordinasi perizinan ruang belajar dan menyebarkan informasi agenda kelompok kepada warga sekitar.",
     coordinationWith: [
       "Ibrahim (Rekan Humas)",
-      "Peka & Khansa (Sekretaris)",
+      "Putri & Khansa (Sekretaris)",
       "PJ RW 08 sampai RW 11",
     ],
   },
@@ -263,7 +274,7 @@ export const RW_ZONES: RwZone[] = [
     supportRoles: [
       { label: "Penanggung Jawab", members: "Akmal" },
       { label: "Komunikasi Warga", members: "Ibrahim & Ikram (Humas)" },
-      { label: "Jadwal & Surat", members: "Peka & Khansa (Sekretaris)" },
+      { label: "Jadwal & Surat", members: "Putri & Khansa (Sekretaris)" },
       { label: "Dokumentasi", members: "Reza (PDD)" },
     ],
   },
@@ -273,14 +284,14 @@ export const RW_ZONES: RwZone[] = [
     numericCode: "09",
     shortLabel: "RW 09",
     pjMemberId: "revan",
-    pjName: "Revan",
+    pjName: "Refan",
     pjExtraRole: "Ketua Kelompok",
     focusNote:
-      "RW 09 dikoordinasikan oleh Revan yang juga menjabat sebagai Ketua Kelompok 3, menjaga keselarasan jadwal kelas dan agenda lintas wilayah.",
+      "RW 09 dikoordinasikan oleh Refan yang juga menjabat sebagai Ketua Kelompok 3, menjaga keselarasan jadwal kelas dan agenda lintas wilayah.",
     supportRoles: [
-      { label: "Penanggung Jawab", members: "Revan (Ketua Kelompok)" },
+      { label: "Penanggung Jawab", members: "Refan (Ketua Kelompok)" },
       { label: "Komunikasi Warga", members: "Ibrahim & Ikram (Humas)" },
-      { label: "Jadwal & Surat", members: "Peka & Khansa (Sekretaris)" },
+      { label: "Jadwal & Surat", members: "Putri & Khansa (Sekretaris)" },
       { label: "Anggaran", members: "Najwa & Ken (Bendahara)" },
     ],
   },
@@ -313,7 +324,7 @@ export const RW_ZONES: RwZone[] = [
     supportRoles: [
       { label: "Penanggung Jawab", members: "Gio" },
       { label: "Komunikasi Warga", members: "Ibrahim & Ikram (Humas)" },
-      { label: "Jadwal & Surat", members: "Peka & Khansa (Sekretaris)" },
+      { label: "Jadwal & Surat", members: "Putri & Khansa (Sekretaris)" },
       { label: "Dokumentasi", members: "Reza (PDD)" },
     ],
   },
