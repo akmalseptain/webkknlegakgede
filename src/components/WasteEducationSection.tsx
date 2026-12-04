@@ -36,8 +36,8 @@ export function WasteEducationSection({
             </h2>
             <p className={styles.sectionSubtitle}>
               Panduan praktis 4 kategori sampah rumah tangga beserta video
-              dampak sampah dunia untuk pendampingan warga RW 08 hingga RW 11 Kelurahan
-              Lebakgede.
+              dampak sampah dunia untuk pendampingan warga RW 08 hingga RW 11
+              Kelurahan Lebakgede.
             </p>
           </div>
         </div>
@@ -114,11 +114,13 @@ export function WasteEducationSection({
 
           <div className={styles.surfacePanel}>
             <h3 className={styles.panelHeading}>
-              Video: Dampak Sampah Dunia
+              Dokumenter: Ironi Sampah Global
             </h3>
             <p className={styles.panelLead}>
-              Tontonan singkat 54 detik tentang betapa hebatnya manusia
-              mengelola sampahnya. Data dari lembaga internasional.
+              Sisi gelap klaim daur ulang dunia dari kanal YouTube{" "}
+              <strong style={{ fontWeight: 600 }}>Kendati Demikian</strong> dan{" "}
+              <strong style={{ fontWeight: 600 }}>DW Indonesia</strong>. Pilih
+              judul di bawah lalu tekan putar.
             </p>
             <GlobalWasteVideo onAnnounce={onAnnounce} />
           </div>

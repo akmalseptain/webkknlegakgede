@@ -42,8 +42,11 @@
   border-radius: var(--radius-pill);
   background-color: rgba(0, 0, 0, 0.35);
   color: #ffffff;
-  transition: background-color 0.3s ease, color 0.3s ease,
-    box-shadow 0.3s ease, border-color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
 }
 
 .floatingHeaderScrolled {
@@ -154,7 +157,9 @@
   border: 1px solid rgba(255, 255, 255, 0.35);
   background-color: rgba(0, 0, 0, 0.25);
   color: #ffffff;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .headerIconBtn:hover {
@@ -195,7 +200,9 @@
   color: #ffffff;
   font-size: 0.85rem;
   font-weight: 500;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .themeButton:hover {
@@ -414,7 +421,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(
+  background:
+    radial-gradient(
       ellipse 88% 46% at 50% 44%,
       rgba(0, 0, 0, 0.72) 0%,
       rgba(0, 0, 0, 0.42) 60%,
@@ -430,7 +438,8 @@
 
 @media (min-width: 768px) {
   .heroContrastScrim {
-    background: radial-gradient(
+    background:
+      radial-gradient(
         ellipse 54% 42% at 50% 44%,
         rgba(0, 0, 0, 0.72) 0%,
         rgba(0, 0, 0, 0.28) 65%,
@@ -515,7 +524,9 @@
   color: #ffffff;
   font-weight: 600;
   font-size: 1rem;
-  transition: background-color 0.2s ease, transform 0.15s ease;
+  transition:
+    background-color 0.2s ease,
+    transform 0.15s ease;
 }
 
 .heroGreenBtn:hover {
@@ -538,7 +549,9 @@
   color: #ffffff;
   font-weight: 500;
   font-size: 0.98rem;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .heroOutlineBtn:hover {
@@ -559,7 +572,9 @@
   color: #ffffff;
   font-size: 0.92rem;
   font-weight: 500;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .heroMotionBtn:hover {
@@ -704,7 +719,9 @@
   color: var(--foreground);
   font-size: 0.9rem;
   font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .asciiCtrlBtn:hover:not(:disabled) {
@@ -1068,7 +1085,9 @@
   color: var(--primary-foreground);
   font-weight: 500;
   font-size: 0.92rem;
-  transition: opacity 0.15s ease, transform 0.12s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.12s ease;
 }
 
 .primaryBtn:hover:not(:disabled) {
@@ -1096,7 +1115,9 @@
   color: var(--foreground);
   font-weight: 500;
   font-size: 0.92rem;
-  transition: background-color 0.15s ease, transform 0.12s ease;
+  transition:
+    background-color 0.15s ease,
+    transform 0.12s ease;
 }
 
 .secondaryBtn:hover:not(:disabled) {
@@ -1160,7 +1181,9 @@
   color: var(--foreground);
   font-weight: 500;
   font-size: 0.92rem;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .rwTab:hover {
@@ -1293,7 +1316,9 @@
   color: var(--foreground);
   font-size: 0.88rem;
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .filterChip:hover {
@@ -1306,7 +1331,9 @@
   color: var(--primary-foreground);
 }
 
-.filterChipActive:hover {
+.filterChip.filterChipActive:hover {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
   opacity: 0.9;
 }
 
@@ -1419,8 +1446,11 @@
   background-color: var(--background);
   box-shadow: 4px 4px 0 var(--border-interactive);
   overflow: hidden;
-  transition: transform 0.16s steps(2, end), border-color 0.16s ease,
-    background-color 0.16s ease, box-shadow 0.16s ease;
+  transition:
+    transform 0.16s steps(2, end),
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .memberCardShell::before {
@@ -1483,8 +1513,11 @@
   font-weight: 600;
   text-decoration: none;
   box-shadow: 2px 2px 0 var(--border-interactive);
-  transition: transform 0.14s steps(2, end), border-color 0.14s ease,
-    box-shadow 0.14s ease, background-color 0.14s ease;
+  transition:
+    transform 0.14s steps(2, end),
+    border-color 0.14s ease,
+    box-shadow 0.14s ease,
+    background-color 0.14s ease;
 }
 
 .instagramLink:hover {
@@ -2673,7 +2706,9 @@
   font-size: 0.96rem;
   font-weight: 600;
   text-align: left;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .quizOptionBtn:hover:not(:disabled) {
@@ -2781,7 +2816,9 @@
   justify-content: space-between;
   gap: 10px;
   text-align: left;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .memberPickerBtn:hover {
@@ -2854,7 +2891,9 @@
   color: var(--foreground);
   font-size: 0.94rem;
   font-weight: 600;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .opsTabBtn:hover {
@@ -3161,144 +3200,65 @@
   }
 }
 
-.globalVideo {
-  display: grid;
-  gap: 12px;
+.ytDocWrap {
+  display: flex;
+  flex-direction: column;
   margin-top: 16px;
 }
 
-.videoStage {
+.ytDocPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ytDocFrameBox {
   position: relative;
-  display: grid;
-  align-content: center;
-  gap: 10px;
-  min-height: 340px;
-  padding: 24px 20px;
-  border: 2px solid var(--border);
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background-color: #0b0b0b;
-  color: #f5f5f5;
   overflow: hidden;
-  transition: background-color 0.5s ease;
+  background-color: #0b0b0b;
 }
 
-.videoToneCalm {
-  --video-accent: #4ade80;
-}
-
-.videoToneWarn {
-  --video-accent: #facc15;
-  background-color: #14110a;
-}
-
-.videoToneAlarm {
-  --video-accent: #f87171;
-  background-color: #160b0b;
-}
-
-.videoKicker {
-  margin: 0;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--video-accent);
-}
-
-.videoBig {
-  margin: 0;
-  font-family: var(--font-pixel), var(--font-inter), sans-serif;
-  font-size: clamp(1.9rem, 8vw, 3rem);
-  font-weight: 700;
-  line-height: 1.05;
-  color: var(--video-accent);
-  animation: videoPop 0.5s ease-out;
-}
-
-@keyframes videoPop {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.videoUnit {
-  margin: 0;
-  font-size: 0.95rem;
-  color: #d4d4d4;
-}
-
-.videoBlocks {
-  display: grid;
-  grid-template-columns: repeat(20, 1fr);
-  gap: 3px;
-  margin: 8px 0;
-}
-
-.videoBlockOn,
-.videoBlockOff {
-  display: block;
-  aspect-ratio: 1;
-  image-rendering: pixelated;
-}
-
-.videoBlockOn {
-  background-color: var(--video-accent);
-}
-
-.videoBlockOff {
-  background-color: #262626;
-}
-
-.videoIrony {
-  margin: 0;
-  font-size: 1rem;
-  line-height: 1.5;
-  font-style: italic;
-  color: #f5f5f5;
-}
-
-.videoCenterPlay {
+.ytDocIframe {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border: none;
-  background-color: rgba(0, 0, 0, 0.72);
-  color: #fff;
-  font-family: var(--font-pixel), var(--font-inter), sans-serif;
-  font-size: 1.2rem;
-  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }
 
-.videoControls {
+.ytDocMeta {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--background);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ytDocFooter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
 }
 
-.videoSeek {
-  flex: 1 1 140px;
-  min-width: 120px;
+.ytDocFooter .textActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
   cursor: pointer;
-  accent-color: var(--accent, #4ade80);
-}
-
-.videoClock {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.8rem;
 }
 
 .videoSource {
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--muted-foreground, #a3a3a3);
+  font-size: 0.82rem;
+  color: var(--muted-foreground);
 }
