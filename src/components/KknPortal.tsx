@@ -1,17 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   type DriveManifest,
   type RwCode,
   TEAM_MEMBERS,
   type TeamMember,
 } from "@/data/kkn-data";
+import { initPortalSqlite } from "@/lib/local-store";
 import { CourseScheduleSection } from "./CourseScheduleSection";
 import { DocumentationHub } from "./DocumentationHub";
 import { EditorialSpecsSection } from "./EditorialSpecsSection";
 import { FieldOperationsHub } from "./FieldOperationsHub";
-import { FullPagePixelRain } from "./FullPagePixelRain";
 import { HeroSection } from "./HeroSection";
 import styles from "./KknPortal.module.css";
 import { MemberModal } from "./MemberModal";
@@ -37,6 +37,10 @@ export function KknPortal({
   const [motionPaused, setMotionPaused] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
+  useEffect(() => {
+    void initPortalSqlite();
+  }, []);
+
   function handleInspectMemberById(memberId: string) {
     const found = TEAM_MEMBERS.find((member) => member.id === memberId) ?? null;
     setActiveMember(found);
@@ -54,8 +58,8 @@ export function KknPortal({
       const next = !prev;
       setLiveAnnouncement(
         next
-          ? "Animasi hujan piksel dan logo UNIKOM dijeda."
-          : "Animasi hujan piksel dan logo UNIKOM diputar kembali."
+          ? "Animasi hujan piksel hero dan logo UNIKOM dijeda."
+          : "Animasi hujan piksel hero dan logo UNIKOM diputar kembali."
       );
       return next;
     });
@@ -63,8 +67,6 @@ export function KknPortal({
 
   return (
     <div className={styles.shell}>
-      <FullPagePixelRain paused={motionPaused} />
-
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>

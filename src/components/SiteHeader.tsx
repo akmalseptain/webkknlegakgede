@@ -119,8 +119,8 @@ export function SiteHeader({
               aria-pressed={motionPaused}
               aria-label={
                 motionPaused
-                  ? "Putar hujan piksel latar"
-                  : "Jeda hujan piksel latar"
+                  ? "Putar hujan piksel hero dan animasi"
+                  : "Jeda hujan piksel hero dan animasi"
               }
             >
               {motionPaused ? <PlayIcon /> : <PauseIcon />}

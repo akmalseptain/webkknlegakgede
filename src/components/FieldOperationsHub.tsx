@@ -1,14 +1,11 @@
 "use client";
 
 import {
-  useCallback,
-  useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import {
-  DRIVE_FOLDERS,
   REPORT_CATEGORIES,
   type RwCode,
   RW_ZONES,
@@ -22,17 +19,23 @@ import {
   addWeighLog,
   type AttendanceBackupRecord,
   type AttendanceStatus,
+  downloadBinaryFile,
   downloadTextFile,
+  exportPortalSqliteBytes,
   getAttendanceServerSnapshot,
   getAttendanceSnapshot,
   getReportsServerSnapshot,
   getReportsSnapshot,
   getResidentsServerSnapshot,
   getResidentsSnapshot,
+  getSqliteNoteServerSnapshot,
+  getSqliteNoteSnapshot,
+  getSqliteStatusServerSnapshot,
+  getSqliteStatusSnapshot,
   getWeighLogsServerSnapshot,
   getWeighLogsSnapshot,
-  mergeAttendanceBackups,
-  parseAttendanceCsv,
+  initPortalSqlite,
+  mergePortalSqliteFile,
   removeAttendanceBackup,
   removeReportMaterial,
   removeResidentRecord,
@@ -41,12 +44,13 @@ import {
   type ResidentRecord,
   serializeAttendanceCsv,
   subscribeStore,
+  syncPortalSqlite,
   toCsvString,
   updateReportMaterials,
   upsertAttendanceBackup,
   type WasteWeighLog,
 } from "@/lib/local-store";
-import { ExternalArrowIcon, RefreshIcon } from "./Icons";
+import { RefreshIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 type OpsTabId = "timbangan" | "warga" | "presensi" | "laporan";
@@ -74,7 +78,7 @@ export function FieldOperationsHub({
   const [activeTab, setActiveTab] = useState<OpsTabId>("timbangan");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  // Store subscriptions
+  // Store & static SQLite subscriptions
   const weighLogs = useSyncExternalStore(
     subscribeStore,
     getWeighLogsSnapshot,
@@ -95,6 +99,21 @@ export function FieldOperationsHub({
     getReportsSnapshot,
     getReportsServerSnapshot
   );
+  const sqliteStatus = useSyncExternalStore(
+    subscribeStore,
+    getSqliteStatusSnapshot,
+    getSqliteStatusServerSnapshot
+  );
+  const sqliteNote = useSyncExternalStore(
+    subscribeStore,
+    getSqliteNoteSnapshot,
+    getSqliteNoteServerSnapshot
+  );
+
+  const [sqliteActionError, setSqliteActionError] = useState<string | null>(
+    null
+  );
+  const sqliteUploadInputRef = useRef<HTMLInputElement>(null);
 
   // Module 7: Timbangan sampah form state
   const [weighDate, setWeighDate] = useState(todayIsoDate);
@@ -131,17 +150,6 @@ export function FieldOperationsHub({
     Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"]))
   );
   const [presensiError, setPresensiError] = useState<string | null>(null);
-  const [presensiSyncState, setPresensiSyncState] = useState<
-    "idle" | "loading" | "error"
-  >("idle");
-  const [presensiSyncNote, setPresensiSyncNote] = useState<string | null>(null);
-  const [publishPanelOpen, setPublishPanelOpen] = useState(false);
-  const [githubToken, setGithubToken] = useState("");
-  const [publishState, setPublishState] = useState<
-    "idle" | "publishing" | "done" | "error"
-  >("idle");
-  const [publishMessage, setPublishMessage] = useState<string | null>(null);
-  const csvUploadInputRef = useRef<HTMLInputElement>(null);
 
   // Module 3: Bahan buat laporan form state
   const [reportTitle, setReportTitle] = useState("");
@@ -150,7 +158,6 @@ export function FieldOperationsHub({
   );
   const [reportRw, setReportRw] = useState<RwCode | "Semua RW">("Semua RW");
   const [reportSummary, setReportSummary] = useState("");
-  const [reportLink, setReportLink] = useState("");
   const [reportError, setReportError] = useState<string | null>(null);
 
   function handleTabKeydown(
@@ -297,120 +304,68 @@ export function FieldOperationsHub({
     onAnnounce("Data warga diunduh dalam format CSV.");
   }
 
-  // --- Module 4 handlers (Cross-Device 1-CSV Presensi) ---
-  const applyMasterSyncResult = useCallback(
-    (rows: AttendanceBackupRecord[], silent: boolean) => {
-      const { added, updated } = mergeAttendanceBackups(rows);
-      setPresensiSyncState("idle");
-      setPresensiSyncNote(
-        `Terhubung ke 1 master CSV (presensi-kkn03.csv): ${rows.length} sesi di server.`
-      );
-      if (!silent) {
-        onAnnounce(
-          `Sinkron presensi selesai: ${added} ditambahkan, ${updated} diperbarui dari master CSV.`
-        );
-      }
-    },
-    [onAnnounce]
-  );
-
-  useEffect(() => {
-    let active = true;
-    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-    const isLiveGitHubPages =
-      typeof window !== "undefined" &&
-      window.location.hostname.endsWith("github.io");
-    const candidates = isLiveGitHubPages
-      ? [
-          `https://raw.githubusercontent.com/akmalseptain/webkknlegakgede/main/public/presensi-kkn03.csv?ts=${Date.now()}`,
-          `${basePath}/presensi-kkn03.csv`,
-        ]
-      : [`${basePath}/presensi-kkn03.csv`];
-
-    void (async () => {
-      let fetchedText: string | null = null;
-      for (const url of candidates) {
-        try {
-          const response = await fetch(url, { cache: "no-store" });
-          if (response.ok) {
-            fetchedText = await response.text();
-            break;
-          }
-        } catch {
-          // Try next master source
-        }
-      }
-      if (!active) return;
-      if (fetchedText === null) {
-        setPresensiSyncState("error");
-        setPresensiSyncNote(
-          "Gagal memuat master presensi-kkn03.csv. Periksa jaringan lalu coba sinkron ulang."
-        );
-        return;
-      }
-      try {
-        const remoteRows = parseAttendanceCsv(fetchedText);
-        applyMasterSyncResult(remoteRows, true);
-      } catch {
-        setPresensiSyncState("error");
-        setPresensiSyncNote(
-          "Isi file presensi-kkn03.csv tidak sesuai format header standar."
-        );
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [applyMasterSyncResult]);
-
-  async function handleManualMasterSync() {
-    setPresensiSyncState("loading");
-    setPresensiSyncNote(null);
-    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-    const isLiveGitHubPages =
-      typeof window !== "undefined" &&
-      window.location.hostname.endsWith("github.io");
-    const candidates = isLiveGitHubPages
-      ? [
-          `https://raw.githubusercontent.com/akmalseptain/webkknlegakgede/main/public/presensi-kkn03.csv?ts=${Date.now()}`,
-          `${basePath}/presensi-kkn03.csv`,
-        ]
-      : [`${basePath}/presensi-kkn03.csv`];
-
-    let fetchedText: string | null = null;
-    for (const url of candidates) {
-      try {
-        const response = await fetch(url, { cache: "no-store" });
-        if (response.ok) {
-          fetchedText = await response.text();
-          break;
-        }
-      } catch {
-        // Try next source
-      }
-    }
-
-    if (fetchedText === null) {
-      setPresensiSyncState("error");
-      setPresensiSyncNote(
-        "Gagal memuat master presensi-kkn03.csv. Periksa jaringan lalu coba sinkron ulang."
-      );
-      onAnnounce("Gagal menyinkronkan data presensi lintas perangkat.");
-      return;
-    }
-
+  // --- Static SQLite DB handlers ---
+  async function handleSyncStaticSqlite() {
+    setSqliteActionError(null);
     try {
-      const remoteRows = parseAttendanceCsv(fetchedText);
-      applyMasterSyncResult(remoteRows, false);
-    } catch {
-      setPresensiSyncState("error");
-      setPresensiSyncNote(
-        "Isi file presensi-kkn03.csv tidak sesuai format header standar."
+      const summary = await syncPortalSqlite();
+      onAnnounce(
+        `Database SQLite disinkronkan (${summary.added} ditambah, ${summary.updated} diperbarui).`
       );
+    } catch (err) {
+      setSqliteActionError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menyinkronkan database SQLite statis."
+      );
+      onAnnounce("Gagal menyinkronkan database SQLite statis.");
     }
   }
 
+  async function handleRetryInitSqlite() {
+    setSqliteActionError(null);
+    await initPortalSqlite();
+    onAnnounce("Memuat ulang database SQLite statis.");
+  }
+
+  async function handleMergeSqliteFile(
+    event: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setSqliteActionError(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const summary = await mergePortalSqliteFile(new Uint8Array(buffer));
+      onAnnounce(
+        `Gabung file SQLite selesai: ${summary.added} baris baru, ${summary.updated} diperbarui.`
+      );
+    } catch (err) {
+      setSqliteActionError(
+        err instanceof Error
+          ? err.message
+          : "Berkas bukan database SQLite (.sqlite) yang valid."
+      );
+      onAnnounce("Gagal menggabungkan file SQLite.");
+    } finally {
+      if (sqliteUploadInputRef.current) {
+        sqliteUploadInputRef.current.value = "";
+      }
+    }
+  }
+
+  function handleDownloadSqlite() {
+    const bytes = exportPortalSqliteBytes();
+    if (!bytes) {
+      setSqliteActionError("Database SQLite belum siap untuk diunduh.");
+      return;
+    }
+    setSqliteActionError(null);
+    downloadBinaryFile("kkn03.sqlite", bytes, "application/x-sqlite3");
+    onAnnounce("File database SQLite statis kkn03.sqlite berhasil diunduh.");
+  }
+
+  // --- Module 4 handlers (Backup Presensi in SQLite Statis) ---
   function handleMarkAllPresent() {
     setPresensiStatuses(
       Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"]))
@@ -477,129 +432,17 @@ export function FieldOperationsHub({
     setPresensiError(null);
     onAnnounce(
       wasEditing
-        ? `Sesi presensi "${record.activity}" diperbarui di 1 CSV master.`
-        : `Sesi presensi "${record.activity}" (${record.dateIso}) ditambahkan ke daftar 1 CSV.`
+        ? `Sesi presensi "${record.activity}" diperbarui di database SQLite.`
+        : `Sesi presensi "${record.activity}" (${record.dateIso}) disimpan ke database SQLite.`
     );
-  }
-
-  async function handleImportCsvFile(
-    event: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const rows = parseAttendanceCsv(text);
-      const { added, updated } = mergeAttendanceBackups(rows);
-      setPresensiSyncState("idle");
-      setPresensiSyncNote(
-        `Gabung CSV berhasil: ${added} sesi baru ditambahkan, ${updated} sesi diperbarui tanpa menimpa data lama.`
-      );
-      onAnnounce(
-        `Berhasil menggabungkan CSV: ${added} ditambah, ${updated} diperbarui.`
-      );
-    } catch (err) {
-      setPresensiError(
-        err instanceof Error
-          ? err.message
-          : "File CSV presensi tidak valid atau gagal dibaca."
-      );
-    } finally {
-      if (csvUploadInputRef.current) {
-        csvUploadInputRef.current.value = "";
-      }
-    }
   }
 
   function handleExportAttendanceCsv() {
     const csv = serializeAttendanceCsv(attendanceRecords);
     downloadTextFile("presensi-kkn03.csv", csv, "text/csv;charset=utf-8");
     onAnnounce(
-      "File tunggal presensi-kkn03.csv diunduh berisi seluruh sesi gabungan."
+      "Salinan presensi berhasil diunduh ke format CSV dari database SQLite."
     );
-  }
-
-  async function handleCopyMasterCsv() {
-    const csv = serializeAttendanceCsv(attendanceRecords);
-    try {
-      await navigator.clipboard.writeText(csv);
-      setPublishState("done");
-      setPublishMessage(
-        "Isi lengkap presensi-kkn03.csv disalin ke clipboard. Tempel ke GitHub editor untuk memperbarui semua perangkat."
-      );
-      onAnnounce("Isi CSV presensi disalin ke clipboard.");
-    } catch {
-      setPublishState("error");
-      setPublishMessage(
-        "Tidak dapat mengakses clipboard otomatis. Gunakan tombol Unduh 1 CSV Gabungan."
-      );
-    }
-  }
-
-  async function handlePublishToGitHubSingleCsv() {
-    const cleanToken = githubToken.trim();
-    if (!cleanToken) {
-      setPublishState("error");
-      setPublishMessage(
-        "Masukkan GitHub Personal Access Token (akses Contents repo) terlebih dahulu."
-      );
-      return;
-    }
-
-    setPublishState("publishing");
-    setPublishMessage(null);
-    const endpoint =
-      "https://api.github.com/repos/akmalseptain/webkknlegakgede/contents/public/presensi-kkn03.csv";
-    const headers = {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${cleanToken}`,
-      "Content-Type": "application/json",
-    };
-
-    try {
-      const getRes = await fetch(`${endpoint}?ref=main`, { headers });
-      if (!getRes.ok) {
-        throw new Error(`Gagal membaca SHA file di GitHub (HTTP ${getRes.status}).`);
-      }
-      const meta = (await getRes.json()) as { sha: string };
-
-      const csvContent = serializeAttendanceCsv(attendanceRecords);
-      const bytes = new TextEncoder().encode(csvContent);
-      let binary = "";
-      for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const encodedBase64 = btoa(binary);
-
-      const putRes = await fetch(endpoint, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({
-          message: `chore: update presensi-kkn03.csv (${attendanceRecords.length} sesi)`,
-          content: encodedBase64,
-          sha: meta.sha,
-          branch: "main",
-        }),
-      });
-      if (!putRes.ok) {
-        throw new Error(
-          `Gagal memperbarui presensi-kkn03.csv (HTTP ${putRes.status}).`
-        );
-      }
-
-      setPublishState("done");
-      setPublishMessage(
-        "Berhasil memperbarui 1 file public/presensi-kkn03.csv di GitHub. Semua perangkat akan langsung menerima pembaruan ini."
-      );
-      onAnnounce("Presensi terbit ke seluruh perangkat via GitHub.");
-    } catch (err) {
-      setPublishState("error");
-      setPublishMessage(
-        err instanceof Error
-          ? err.message
-          : "Terjadi kesalahan saat menerbitkan pembaruan CSV ke GitHub."
-      );
-    }
   }
 
   // --- Module 3 handlers ---
@@ -619,15 +462,13 @@ export function FieldOperationsHub({
       rw: reportRw,
       status: "Draf",
       summary: reportSummary.trim(),
-      driveLink: reportLink.trim(),
     };
 
     addReportMaterial(item);
     setReportTitle("");
     setReportSummary("");
-    setReportLink("");
     setReportError(null);
-    onAnnounce(`Bahan laporan "${item.title}" disimpan.`);
+    onAnnounce(`Bahan laporan "${item.title}" disimpan ke SQLite.`);
   }
 
   function handleToggleReportStatus(id: string) {
@@ -647,7 +488,6 @@ export function FieldOperationsHub({
     const lines = [
       "# Kompilasi Bahan Laporan KKN Kelompok 3 Lebakgede",
       "",
-      `- Folder Utama Drive: ${DRIVE_FOLDERS.root.url}`,
       `- Total Bahan Tersimpan: ${reportMaterials.length}`,
       `- Total Catatan Timbangan: ${weighLogs.length} (${totalWeighKg.toFixed(1)} kg)`,
       `- Total Data Warga Terdaftar: ${residents.length}`,
@@ -656,7 +496,6 @@ export function FieldOperationsHub({
       ...reportMaterials.flatMap((item, idx) => [
         `## ${idx + 1}. ${item.title}`,
         `- Kategori: ${item.category} | Wilayah: ${item.rw} | Status: ${item.status}`,
-        ...(item.driveLink ? [`- Tautan Pendukung: ${item.driveLink}`] : []),
         "",
         item.summary,
         "",
@@ -688,10 +527,88 @@ export function FieldOperationsHub({
             </h2>
             <p className={styles.sectionSubtitle}>
               Pusat pencatatan data timbangan sampah, data partisipasi warga,
-              backup presensi 11 anggota, dan bahan penyusunan laporan yang
-              dapat diekspor kapan saja ke CSV atau Markdown.
+              backup presensi 11 anggota, dan bahan penyusunan laporan dalam
+              database SQLite statis (kkn03.sqlite) tanpa perlu memasukkan
+              tautan atau token apa pun.
             </p>
           </div>
+        </div>
+
+        {/* Unified Static SQLite Database Status & File Tools */}
+        <div className={styles.surfacePanel} style={{ marginBottom: 24 }}>
+          <div className={styles.panelHeaderSplit}>
+            <div>
+              <h3 className={styles.panelHeading}>
+                Database SQLite Statis (kkn03.sqlite)
+              </h3>
+              <p className={styles.panelLead}>
+                {sqliteStatus === "ready"
+                  ? `${sqliteNote} (Timbangan: ${weighLogs.length} · Warga: ${residents.length} · Presensi: ${attendanceRecords.length} · Laporan: ${reportMaterials.length})`
+                  : sqliteNote}
+              </p>
+            </div>
+
+            <div className={styles.actionRowWrap}>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={handleSyncStaticSqlite}
+                disabled={sqliteStatus === "loading"}
+              >
+                <RefreshIcon />
+                <span>
+                  {sqliteStatus === "loading"
+                    ? "Memuat SQLite..."
+                    : "Sinkron DB Statis"}
+                </span>
+              </button>
+
+              <input
+                ref={sqliteUploadInputRef}
+                id="sqlite-merge-input"
+                type="file"
+                accept=".sqlite,.db,application/x-sqlite3,application/vnd.sqlite3"
+                onChange={handleMergeSqliteFile}
+                className="sr-only"
+              />
+              <label
+                htmlFor="sqlite-merge-input"
+                className={styles.secondaryBtn}
+              >
+                Gabung File .sqlite
+              </label>
+
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                onClick={handleDownloadSqlite}
+                disabled={sqliteStatus !== "ready"}
+              >
+                Unduh File .sqlite
+              </button>
+            </div>
+          </div>
+
+          {sqliteStatus === "error" && (
+            <div role="alert" className={styles.errorCard}>
+              <p className={styles.errorTitle}>
+                Database SQLite statis gagal dimuat
+              </p>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                onClick={handleRetryInitSqlite}
+              >
+                Muat ulang SQLite
+              </button>
+            </div>
+          )}
+
+          {sqliteActionError && (
+            <p role="alert" className={styles.errorText}>
+              {sqliteActionError}
+            </p>
+          )}
         </div>
 
         {/* Accessible 4-Tab Bar */}
@@ -1199,7 +1116,7 @@ export function FieldOperationsHub({
           </div>
         )}
 
-        {/* TAB 3: BACKUP PRESENSI (MODULE 4 · 1-CSV CROSS-DEVICE) */}
+        {/* TAB 3: BACKUP PRESENSI (MODULE 4 · SQLITE STATIS) */}
         {activeTab === "presensi" && (
           <div
             role="tabpanel"
@@ -1207,66 +1124,6 @@ export function FieldOperationsHub({
             aria-labelledby="ops-tab-presensi"
             className={styles.opsPanelBody}
           >
-            <div className={styles.surfacePanel}>
-              <div className={styles.panelHeaderSplit}>
-                <div>
-                  <h3 className={styles.panelHeading}>
-                    1 File CSV Terpadu Lintas Perangkat (presensi-kkn03.csv)
-                  </h3>
-                  <p className={styles.panelLead}>
-                    {presensiSyncNote ??
-                      "Semua perubahan digabung dan diperbarui dalam 1 file presensi-kkn03.csv agar terlihat konsisten di tiap HP dan laptop."}
-                  </p>
-                </div>
-
-                <div className={styles.actionRowWrap}>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    onClick={handleManualMasterSync}
-                    disabled={presensiSyncState === "loading"}
-                  >
-                    <RefreshIcon />
-                    <span>
-                      {presensiSyncState === "loading"
-                        ? "Menyinkronkan..."
-                        : "Sinkron Lintas Perangkat"}
-                    </span>
-                  </button>
-
-                  <input
-                    ref={csvUploadInputRef}
-                    id="presensi-csv-merge-input"
-                    type="file"
-                    accept=".csv,text/csv"
-                    onChange={handleImportCsvFile}
-                    className="sr-only"
-                  />
-                  <label
-                    htmlFor="presensi-csv-merge-input"
-                    className={styles.secondaryBtn}
-                  >
-                    Gabung dari File CSV
-                  </label>
-                </div>
-              </div>
-
-              {presensiSyncState === "error" && (
-                <div role="alert" className={styles.errorCard}>
-                  <p className={styles.errorTitle}>
-                    Sinkronisasi file master gagal
-                  </p>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    onClick={handleManualMasterSync}
-                  >
-                    Coba sinkron ulang
-                  </button>
-                </div>
-              )}
-            </div>
-
             <div className={styles.opsTwoColGrid}>
               <div className={styles.surfacePanel}>
                 <div className={styles.panelHeaderSplit}>
@@ -1278,7 +1135,7 @@ export function FieldOperationsHub({
                     </h3>
                     <p className={styles.panelLead}>
                       {editingAttendanceId
-                        ? "Menyimpan akan memperbarui baris sesi yang dipilih di dalam 1 file CSV, bukan mengganti seluruh data."
+                        ? "Menyimpan akan memperbarui baris sesi yang dipilih di dalam database SQLite statis, bukan mengganti seluruh data."
                         : "Catat kehadiran ke-11 anggota; jika tanggal & agenda sama, baris otomatis diperbarui."}
                     </p>
                   </div>
@@ -1415,8 +1272,8 @@ export function FieldOperationsHub({
                       Arsip Presensi Terpadu ({attendanceRecords.length} Sesi)
                     </h3>
                     <p className={styles.panelLead}>
-                      Seluruh data dikumpulkan ke 1 file `presensi-kkn03.csv`
-                      yang dapat diperbarui langsung ke semua perangkat.
+                      Tersimpan otomatis ke database SQLite statis (kkn03.sqlite)
+                      di atas tanpa perlu memasukkan tautan atau token.
                     </p>
                   </div>
                   <div className={styles.actionRowWrap}>
@@ -1426,94 +1283,10 @@ export function FieldOperationsHub({
                       disabled={attendanceRecords.length === 0}
                       onClick={handleExportAttendanceCsv}
                     >
-                      Unduh 1 CSV Gabungan
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.primaryBtn}
-                      aria-expanded={publishPanelOpen}
-                      onClick={() => setPublishPanelOpen((prev) => !prev)}
-                    >
-                      Terbitkan ke Semua Perangkat
+                      Unduh CSV Presensi
                     </button>
                   </div>
                 </div>
-
-                {publishPanelOpen && (
-                  <div className={styles.draftForm}>
-                    <h4 className={styles.formSubHeading}>
-                      Update 1 File `public/presensi-kkn03.csv` untuk Semua Device
-                    </h4>
-                    <p className={styles.panelLead}>
-                      Salin isi CSV terbaru lalu perbarui file tunggal di GitHub
-                      (atau gunakan Token GitHub opsional agar otomatis memperbarui
-                      SHA file yang sama).
-                    </p>
-
-                    <div className={styles.actionRowWrap}>
-                      <button
-                        type="button"
-                        className={styles.secondaryBtn}
-                        onClick={handleCopyMasterCsv}
-                      >
-                        Salin Isi CSV Gabungan
-                      </button>
-                      <a
-                        href="https://github.com/akmalseptain/webkknlegakgede/edit/main/public/presensi-kkn03.csv"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.secondaryBtn}
-                      >
-                        <span>Edit 1 File CSV di GitHub</span>
-                        <ExternalArrowIcon />
-                      </a>
-                    </div>
-
-                    <div className={styles.fieldGroup}>
-                      <label
-                        htmlFor="gh-token-input"
-                        className={styles.fieldLabel}
-                      >
-                        GitHub Personal Access Token (Opsional, khusus update
-                        otomatis)
-                      </label>
-                      <input
-                        id="gh-token-input"
-                        type="password"
-                        value={githubToken}
-                        onChange={(e) => setGithubToken(e.target.value)}
-                        placeholder="ghp_... (hanya disimpan sementara di sesi browser)"
-                        className={styles.fieldInput}
-                      />
-                    </div>
-
-                    <div className={styles.formActions}>
-                      <button
-                        type="button"
-                        className={styles.primaryBtn}
-                        disabled={publishState === "publishing"}
-                        onClick={handlePublishToGitHubSingleCsv}
-                      >
-                        {publishState === "publishing"
-                          ? "Memperbarui presensi-kkn03.csv..."
-                          : "Simpan Update ke 1 File GitHub"}
-                      </button>
-                    </div>
-
-                    {publishMessage && (
-                      <p
-                        role={publishState === "error" ? "alert" : "status"}
-                        className={
-                          publishState === "error"
-                            ? styles.errorText
-                            : styles.quizFeedbackSuccess
-                        }
-                      >
-                        {publishMessage}
-                      </p>
-                    )}
-                  </div>
-                )}
 
                 {attendanceRecords.length === 0 ? (
                   <div className={styles.emptyCard}>
@@ -1521,9 +1294,8 @@ export function FieldOperationsHub({
                       Belum ada arsip backup presensi
                     </h4>
                     <p className={styles.emptyDesc}>
-                      Catat kehadiran 11 anggota di sebelah kiri atau klik Gabung
-                      dari File CSV untuk memuat data yang sudah ada tanpa
-                      menimpa catatan lain.
+                      Catat kehadiran 11 anggota di sebelah kiri atau gunakan
+                      Gabung File .sqlite pada panel database di atas.
                     </p>
                   </div>
                 ) : (
@@ -1686,20 +1458,6 @@ export function FieldOperationsHub({
                     />
                   </div>
 
-                  <div className={styles.fieldGroup}>
-                    <label htmlFor="rep-link" className={styles.fieldLabel}>
-                      Tautan Berkas Drive (Opsional)
-                    </label>
-                    <input
-                      id="rep-link"
-                      type="url"
-                      value={reportLink}
-                      onChange={(e) => setReportLink(e.target.value)}
-                      placeholder="https://drive.google.com/..."
-                      className={styles.fieldInput}
-                    />
-                  </div>
-
                   {reportError && (
                     <p role="alert" className={styles.errorText}>
                       {reportError}
@@ -1721,20 +1479,11 @@ export function FieldOperationsHub({
                       Daftar Bahan Laporan ({reportMaterials.length})
                     </h3>
                     <p className={styles.panelLead}>
-                      Ekspor ke Markdown (.md) untuk langsung disalin ke Google
-                      Docs / Word laporan resmi.
+                      Ekspor ke Markdown (.md) untuk langsung disalin ke
+                      dokumen laporan resmi KKN 03.
                     </p>
                   </div>
                   <div className={styles.actionRowWrap}>
-                    <a
-                      href={DRIVE_FOLDERS.root.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.secondaryBtn}
-                    >
-                      <span>Buka Drive KKN</span>
-                      <ExternalArrowIcon />
-                    </a>
                     <button
                       type="button"
                       className={styles.primaryBtn}
@@ -1785,16 +1534,6 @@ export function FieldOperationsHub({
                         <h4 className={styles.draftTitle}>{item.title}</h4>
                         <p className={styles.draftMeta}>{item.category}</p>
                         <p className={styles.wasteBodyText}>{item.summary}</p>
-                        {item.driveLink && (
-                          <a
-                            href={item.driveLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.inlineLink}
-                          >
-                            Buka tautan pendukung
-                          </a>
-                        )}
                       </article>
                     ))}
                   </div>

@@ -279,11 +279,17 @@ export function PixelatedCanvas({
             );
             gl.uniform3fv(uColorsLoc, flatColors);
             gl.uniform1fv(uOpLoc, new Float32Array(normalizedOpacities));
-            const initScale = skipIntersectionPause
-              ? totalSize % 6 === 0 && dotSize % 6 === 0
-                ? 1 / 6
-                : 1
-              : Math.min(window.devicePixelRatio || 1, 2);
+            let subDivisor = 1;
+            for (const d of [6, 5, 4, 3, 2]) {
+              if (totalSize % d === 0 && dotSize % d === 0) {
+                subDivisor = d;
+                break;
+              }
+            }
+            const initScale =
+              subDivisor > 1
+                ? 1 / subDivisor
+                : Math.min(window.devicePixelRatio || 1, 1.5);
             gl.uniform1f(uTotalLoc, totalSize * initScale);
             gl.uniform1f(uDotLoc, dotSize * initScale);
             gl.uniform1f(uSpeedLoc, animationSpeed);
@@ -305,19 +311,24 @@ export function PixelatedCanvas({
 
     const syncSize = () => {
       const rect = parent.getBoundingClientRect();
-      const useSubGrid =
-        Boolean(gl && program) &&
-        skipIntersectionPause &&
-        totalSize % 6 === 0 &&
-        dotSize % 6 === 0;
-      const scale = useSubGrid
-        ? 1 / 6
-        : skipIntersectionPause
-          ? 1
-          : Math.min(window.devicePixelRatio || 1, 2);
+      let subDivisor = 1;
+      if (gl && program) {
+        for (const d of [6, 5, 4, 3, 2]) {
+          if (totalSize % d === 0 && dotSize % d === 0) {
+            subDivisor = d;
+            break;
+          }
+        }
+      }
+      const scale =
+        subDivisor > 1
+          ? 1 / subDivisor
+          : skipIntersectionPause
+            ? 1
+            : Math.min(window.devicePixelRatio || 1, 1.5);
       const nextW = Math.max(1, Math.ceil(rect.width * scale));
       const nextH = Math.max(1, Math.ceil(rect.height * scale));
-      canvas.style.imageRendering = useSubGrid ? "pixelated" : "";
+      canvas.style.imageRendering = subDivisor > 1 ? "pixelated" : "";
       if (canvas.width !== nextW || canvas.height !== nextH) {
         canvas.width = nextW;
         canvas.height = nextH;
@@ -427,7 +438,7 @@ export function PixelatedCanvas({
       let lastDraw = 0;
       const renderLoop = (now: number) => {
         if (!skipIntersectionPause && !isVisible) return;
-        if (now - lastDraw >= 50) {
+        if (now - lastDraw >= 58) {
           const elapsed = (now - startTime) / 1000;
           frozenTime = elapsed;
           drawFrame(elapsed);

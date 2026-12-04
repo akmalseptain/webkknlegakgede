@@ -7,14 +7,6 @@
   color: var(--foreground);
 }
 
-.fullPageRainLayer {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
 /* Evasion Container Spacing (px-6 md:px-12 lg:px-20) */
 .evasionContainer,
 .container {
@@ -378,7 +370,7 @@
 
 /* Hero Section: pixelated-background-animated + evasion lower wordmark + tagline */
 .heroOuter {
-  background-color: transparent;
+  background-color: var(--background);
 }
 
 .heroCanvasStage {
@@ -603,7 +595,7 @@
 /* Evasion Tagline Section */
 .taglineSection {
   padding: 80px 24px 72px;
-  background-color: transparent;
+  background-color: var(--background);
 }
 
 @media (min-width: 768px) {
@@ -731,7 +723,7 @@
 
 /* Philosophy Split + CanvasRevealEffectDemo Cards + ScrollRevealText */
 .philosophySection {
-  background-color: transparent;
+  background-color: var(--background);
   padding-bottom: 48px;
 }
 
@@ -952,7 +944,13 @@
 .section,
 .sectionAlt {
   padding-block: 64px;
-  background-color: transparent;
+  background-color: var(--background);
+}
+
+.sectionAlt {
+  background-color: var(--secondary);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 @media (min-width: 768px) {
@@ -1819,14 +1817,14 @@
 
 /* Evasion 4-Column Specs Grid (editorial-section.tsx) */
 .specsSection {
-  background-color: transparent;
+  background-color: var(--background);
 }
 
 .specsGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   border-top: 1px solid var(--border);
-  background-color: color-mix(in srgb, var(--background) 85%, transparent);
+  background-color: var(--background);
 }
 
 @media (min-width: 768px) {
@@ -1962,7 +1960,7 @@
 .footer {
   position: relative;
   z-index: 1;
-  background-color: transparent;
+  background-color: var(--background);
   color: var(--foreground);
 }
 

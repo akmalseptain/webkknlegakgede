@@ -323,7 +323,7 @@ export function UnikomAsciiEmblem({
     const loop = (now: number) => {
       rafId = 0;
       if (!inView) return;
-      if (now - lastDraw >= 50) {
+      if (now - lastDraw >= 58) {
         drawBadge((now - start) / 1000);
         lastDraw = now;
       }
@@ -1056,7 +1056,7 @@ export function UnikomAsciiCanvas({
     const loop = (now: number) => {
       rafId = 0;
       if (cancelled || !inView) return;
-      if (now - lastDraw >= 50) {
+      if (now - lastDraw >= 58) {
         const dt = (now - lastTime) / 1000;
         lastTime = now;
         lastDraw = now;
