@@ -339,14 +339,6 @@ export interface WasteCategoryInfo {
   impactNote: string;
 }
 
-export interface WasteSortingScenario {
-  id: string;
-  itemName: string;
-  contextHint: string;
-  answer: WasteCategoryId;
-  explanation: string;
-}
-
 export const WASTE_CATEGORIES: WasteCategoryInfo[] = [
   {
     id: "organik",
@@ -399,57 +391,6 @@ export const WASTE_CATEGORIES: WasteCategoryInfo[] = [
       "Kemas rapat dalam kantong terpisah menuju pengangkutan TPS agar tidak mengotori material anorganik kering.",
     impactNote:
       "Memastikan bahan daur ulang di rumah tidak terkontaminasi sehingga tetap bernilai.",
-  },
-];
-
-export const WASTE_SORTING_SCENARIOS: WasteSortingScenario[] = [
-  {
-    id: "quiz-botol-pet",
-    itemName: "Botol air mineral plastik yang sudah kosong dan kering",
-    contextHint: "Plastik bening kode #1 (PET) tanpa sisa cairan.",
-    answer: "anorganik",
-    explanation:
-      "Botol PET bersih termasuk Anorganik Daur Ulang. Pipihkan sebelum dimasukkan ke karung pilah atau Bank Sampah RW.",
-  },
-  {
-    id: "quiz-kulit-pisang",
-    itemName: "Kulit pisang, tangkai kangkung, dan ampas seduhan teh",
-    contextHint: "Limbah basah dapur sehari-hari yang mudah terurai.",
-    answer: "organik",
-    explanation:
-      "Sisa sayur, buah, dan daun masuk ke Sampah Organik. Bahan ini cocok dijadikan kompos atau dimasukkan ke lubang biopori.",
-  },
-  {
-    id: "quiz-baterai",
-    itemName: "Baterai bekas jam dinding dan lampu LED rusak",
-    contextHint: "Mengandung komponen elektronik dan unsur logam.",
-    answer: "b3",
-    explanation:
-      "Baterai dan lampu bekas termasuk B3 Rumah Tangga. Pisahkan di wadah aman agar tidak bocor ke tanah maupun tercampur di TPS.",
-  },
-  {
-    id: "quiz-kertas-nasi",
-    itemName: "Kertas pembungkus nasi cokelat penuh noda minyak",
-    contextHint: "Memiliki lapisan plastik tipis dan sudah kotor.",
-    answer: "residu",
-    explanation:
-      "Pembungkus berlapis plastik yang berminyak sulit didaur ulang dan mengotori kertas kering, sehingga masuk kategori Residu.",
-  },
-  {
-    id: "quiz-kardus",
-    itemName: "Kardus paket belanja kondisi kering dan terlipat rapi",
-    contextHint: "Serat kertas bersih bebas tumpahan minyak.",
-    answer: "anorganik",
-    explanation:
-      "Kardus kering adalah Anorganik Daur Ulang bernilai ekonomi tinggi selama tidak basah atau terkena sisa makanan.",
-  },
-  {
-    id: "quiz-popok",
-    itemName: "Popok sekali pakai dan kapas bekas pembersih",
-    contextHint: "Campuran bahan sintetis menyerap dan limbah biologis.",
-    answer: "residu",
-    explanation:
-      "Popok sekali pakai dikategorikan sebagai Residu. Bungkus tertutup menuju pengangkutan TPS supaya tidak mencemari wadah daur ulang.",
   },
 ];
 

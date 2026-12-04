@@ -59,7 +59,7 @@ export function ProgramManifestoSection() {
         <ManifestoCard
           title="Edukasi Sampah & Jadwal Kuliah"
           pillText="EDUKASI WARGA · RW 08 - 11"
-          description="Simulasi pilah sampah interaktif untuk warga serta pantauan jadwal kuliah tiap anggota agar pendampingan lapangan selalu selaras."
+          description="Video dampak sampah dunia dan panduan pilah sampah untuk warga serta pantauan jadwal kuliah tiap anggota agar pendampingan lapangan selalu selaras."
           href="#edukasi"
           actionLabel="Buka Edukasi Sampah"
         />
