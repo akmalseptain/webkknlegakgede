@@ -18,6 +18,7 @@ import { ScheduleHub } from "./ScheduleHub";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { TeamDirectory } from "./TeamDirectory";
+import { UnikomAsciiSection } from "./UnikomAsciiSection";
 import { WilayahExplorer } from "./WilayahExplorer";
 
 export function KknPortal({
@@ -77,6 +78,8 @@ export function KknPortal({
           motionPaused={motionPaused}
           onToggleMotion={handleToggleMotion}
         />
+
+        <UnikomAsciiSection motionPaused={motionPaused} />
 
         <ProgramManifestoSection motionPaused={motionPaused} />
 

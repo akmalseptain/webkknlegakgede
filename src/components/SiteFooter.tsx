@@ -1,24 +1,40 @@
+import Image from "next/image";
 import { DRIVE_FOLDERS } from "@/data/kkn-data";
 import styles from "./KknPortal.module.css";
 
 export function SiteFooter() {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
   return (
     <footer className={styles.footer}>
       <div className={styles.footerTop}>
         <div className={styles.footerGrid}>
           <div className={styles.footerBrandCol}>
             <a href="#main-content" className={styles.footerLogo}>
-              KKN 03
+              <Image
+                src={`${basePath}/unikom-logo-2025.png`}
+                alt=""
+                width={34}
+                height={34}
+                className={styles.brandLogoImg}
+              />
+              <span>UNIKOM · KKN 03</span>
             </a>
             <p className={styles.footerDesc}>
-              Portal edukasi dan koordinasi lapangan Kelompok 3 KKN Kelurahan
-              Lebakgede untuk wilayah RW 08, RW 09, RW 10, dan RW 11.
+              Portal edukasi dan koordinasi lapangan Mahasiswa Universitas
+              Komputer Indonesia (UNIKOM) Kelompok 3 KKN Kelurahan Lebakgede
+              untuk wilayah RW 08, RW 09, RW 10, dan RW 11.
             </p>
           </div>
 
           <div>
             <h3 className={styles.footerColHeading}>Navigasi</h3>
             <ul className={styles.footerLinkList}>
+              <li>
+                <a href="#unikom" className={styles.footerLink}>
+                  Identitas UNIKOM
+                </a>
+              </li>
               <li>
                 <a href="#program" className={styles.footerLink}>
                   Program Edukasi

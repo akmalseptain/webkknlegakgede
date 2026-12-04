@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {
   useEffect,
   useLayoutEffect,
@@ -19,6 +20,7 @@ import { CloseIcon, MenuIcon, MoonIcon, PauseIcon, PlayIcon, SunIcon } from "./I
 import styles from "./KknPortal.module.css";
 
 const NAV_ITEMS = [
+  { href: "#unikom", label: "UNIKOM" },
   { href: "#wilayah", label: "Wilayah" },
   { href: "#tim", label: "Tim" },
   { href: "#jadwal", label: "Jadwal" },
@@ -34,6 +36,7 @@ export function SiteHeader({
   motionPaused: boolean;
   onToggleMotion: () => void;
 }) {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const theme = useSyncExternalStore(
     subscribeStore,
     getThemeSnapshot,
@@ -92,7 +95,15 @@ export function SiteHeader({
       >
         <div className={styles.floatingHeaderInner}>
           <a href="#main-content" className={styles.brandMark}>
-            KKN 03
+            <Image
+              src={`${basePath}/unikom-logo-2025.png`}
+              alt=""
+              width={28}
+              height={28}
+              loading="eager"
+              className={styles.brandLogoImg}
+            />
+            <span>KKN 03</span>
           </a>
 
           <nav className={styles.desktopNav} aria-label="Navigasi utama">
@@ -177,7 +188,16 @@ export function SiteHeader({
             className={styles.mobileDrawer}
           >
             <div className={styles.drawerHeader}>
-              <span className={styles.drawerTitle}>KKN 03 Lebakgede</span>
+              <span className={styles.drawerTitle}>
+                <Image
+                  src={`${basePath}/unikom-logo-2025.png`}
+                  alt=""
+                  width={26}
+                  height={26}
+                  className={styles.brandLogoImg}
+                />
+                <span>UNIKOM · KKN 03</span>
+              </span>
               <button
                 type="button"
                 className={styles.iconCloseBtn}

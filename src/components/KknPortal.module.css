@@ -45,8 +45,8 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
-  width: 92%;
-  max-width: 790px;
+  width: 94%;
+  max-width: 860px;
   border-radius: var(--radius-pill);
   background-color: rgba(0, 0, 0, 0.35);
   color: #ffffff;
@@ -55,9 +55,10 @@
 }
 
 .floatingHeaderScrolled {
-  background-color: color-mix(in srgb, var(--background) 84%, transparent);
+  background-color: color-mix(in srgb, var(--background) 96%, transparent);
   backdrop-filter: blur(12px);
   color: var(--foreground);
+  border: 1px solid var(--border);
   box-shadow: var(--header-shadow);
 }
 
@@ -76,29 +77,48 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 8px 6px 20px;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+}
+
+@media (min-width: 1024px) {
+  .floatingHeaderInner {
+    gap: 10px;
+    padding: 6px 8px 6px 20px;
+  }
 }
 
 .brandMark {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   min-height: 44px;
-  font-size: 1.125rem;
+  font-size: 1.05rem;
   font-weight: 500;
   letter-spacing: -0.025em;
   white-space: nowrap;
 }
 
+.brandLogoImg {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
 .desktopNav {
   display: none;
   align-items: center;
-  gap: 24px;
+  gap: 14px;
 }
 
 @media (min-width: 768px) {
   .desktopNav {
     display: flex;
+  }
+}
+
+@media (min-width: 1024px) {
+  .desktopNav {
+    gap: 22px;
   }
 }
 
@@ -299,7 +319,10 @@
 }
 
 .drawerTitle {
-  font-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.08rem;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
@@ -442,6 +465,27 @@
   padding-block: 32px;
 }
 
+.heroUnikomRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.heroUnikomImg {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.heroUnikomLabel {
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  color: #e5e5e5;
+}
+
 .heroCenterTitle {
   font-size: clamp(2.25rem, 5.2vw, 3.75rem);
   font-weight: 700;
@@ -579,6 +623,106 @@
   line-height: 1.32;
   letter-spacing: -0.02em;
   color: var(--muted-foreground);
+}
+
+/* UNIKOM 2025 3D ASCII Emblem Stage (adapted from akmalseptain/uby) */
+.unikomHeadingLockup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.unikomLockupImg {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.unikomLockupLabel {
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  color: var(--muted-foreground);
+}
+
+.unikomStageFrame {
+  position: relative;
+  max-width: 840px;
+  margin-inline: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background-color: #000000;
+  color: #ffffff;
+  padding: 16px;
+}
+
+@media (min-width: 768px) {
+  .unikomStageFrame {
+    padding: 24px;
+  }
+}
+
+.unikomStageFrame :focus-visible {
+  outline: 3px solid var(--focus-ring-dark);
+  outline-offset: 2px;
+}
+
+.asciiStageWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.asciiCanvas {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  aspect-ratio: 1080 / 960;
+  background-color: #000000;
+  border-radius: var(--radius-md);
+}
+
+.asciiControlsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.asciiCtrlBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 500;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.asciiCtrlBtn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.asciiCtrlBtn[aria-pressed="true"] {
+  border-color: #4ade80;
+  color: #4ade80;
+}
+
+.asciiCtrlBtn:disabled {
+  opacity: 0.5;
 }
 
 /* Philosophy Split + CanvasRevealEffectDemo Cards + ScrollRevealText */
@@ -1915,6 +2059,7 @@
 .footerLogo {
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   min-height: 44px;
   font-size: 1.125rem;
   font-weight: 500;

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { DRIVE_FOLDERS } from "@/data/kkn-data";
 import { PauseIcon, PlayIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
@@ -12,6 +13,8 @@ export function HeroSection({
   motionPaused,
   onToggleMotion,
 }: HeroSectionProps) {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
   return (
     <section className={styles.heroOuter} aria-labelledby="hero-heading">
       <div className={styles.heroCanvasStage}>
@@ -37,6 +40,22 @@ export function HeroSection({
         <div className={styles.heroSpacer} aria-hidden="true" />
 
         <div className={styles.heroCenterBlock}>
+          <div className={styles.heroUnikomRow}>
+            <Image
+              src={`${basePath}/unikom-logo-2025.png`}
+              alt="Logo Universitas Komputer Indonesia (UNIKOM)"
+              width={52}
+              height={52}
+              preload
+              loading="eager"
+              fetchPriority="high"
+              className={styles.heroUnikomImg}
+            />
+            <span className={styles.heroUnikomLabel}>
+              Universitas Komputer Indonesia · KKN Kelompok 3
+            </span>
+          </div>
+
           <h1 id="hero-heading" className={styles.heroCenterTitle}>
             Ruang Belajar &amp; Koordinasi Lebakgede
           </h1>
