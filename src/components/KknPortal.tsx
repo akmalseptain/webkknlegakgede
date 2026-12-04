@@ -8,9 +8,11 @@ import {
   type TeamMember,
 } from "@/data/kkn-data";
 import { DocumentationHub } from "./DocumentationHub";
+import { EditorialSpecsSection } from "./EditorialSpecsSection";
 import { HeroSection } from "./HeroSection";
 import styles from "./KknPortal.module.css";
 import { MemberModal } from "./MemberModal";
+import { ProgramManifestoSection } from "./ProgramManifestoSection";
 import { ScheduleHub } from "./ScheduleHub";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
@@ -22,11 +24,13 @@ export function KknPortal({
 }: {
   initialManifest: DriveManifest;
 }) {
+  const [manifest, setManifest] = useState<DriveManifest>(initialManifest);
   const [selectedRw, setSelectedRw] = useState<RwCode>("RW 08");
   const [scheduleRwFilter, setScheduleRwFilter] = useState<"Semua" | RwCode>(
     "Semua"
   );
   const [activeMember, setActiveMember] = useState<TeamMember | null>(null);
+  const [motionPaused, setMotionPaused] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   function handleInspectMemberById(memberId: string) {
@@ -41,6 +45,18 @@ export function KknPortal({
     target?.scrollIntoView();
   }
 
+  function handleToggleMotion() {
+    setMotionPaused((prev) => {
+      const next = !prev;
+      setLiveAnnouncement(
+        next
+          ? "Animasi latar piksel dijeda."
+          : "Animasi latar piksel diputar kembali."
+      );
+      return next;
+    });
+  }
+
   return (
     <div className={styles.shell}>
       <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -51,10 +67,11 @@ export function KknPortal({
 
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <HeroSection
-          selectedRw={selectedRw}
-          onSelectRw={setSelectedRw}
-          onInspectPj={handleInspectMemberById}
+          motionPaused={motionPaused}
+          onToggleMotion={handleToggleMotion}
         />
+
+        <ProgramManifestoSection motionPaused={motionPaused} />
 
         <WilayahExplorer
           selectedRw={selectedRw}
@@ -66,16 +83,20 @@ export function KknPortal({
         <TeamDirectory onSelectMember={setActiveMember} />
 
         <ScheduleHub
-          initialManifest={initialManifest}
+          manifest={manifest}
+          onManifestUpdate={setManifest}
           activeRwFilter={scheduleRwFilter}
           onChangeRwFilter={setScheduleRwFilter}
           onAnnounce={setLiveAnnouncement}
         />
 
         <DocumentationHub
-          manifest={initialManifest}
+          manifest={manifest}
+          onManifestUpdate={setManifest}
           onAnnounce={setLiveAnnouncement}
         />
+
+        <EditorialSpecsSection manifest={manifest} />
       </main>
 
       <SiteFooter />

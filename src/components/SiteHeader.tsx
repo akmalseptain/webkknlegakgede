@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { DRIVE_FOLDERS } from "@/data/kkn-data";
 import { trapModalFocus } from "@/lib/focus-trap";
 import {
   getThemeServerSnapshot,
@@ -12,9 +19,9 @@ import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 const NAV_ITEMS = [
-  { href: "#wilayah", label: "Wilayah RW" },
-  { href: "#tim", label: "Struktur Tim" },
-  { href: "#jadwal", label: "Jadwal Kelas" },
+  { href: "#wilayah", label: "Wilayah" },
+  { href: "#tim", label: "Tim" },
+  { href: "#jadwal", label: "Jadwal" },
   { href: "#dokumentasi", label: "Dokumentasi" },
 ] as const;
 
@@ -29,6 +36,7 @@ export function SiteHeader({
     getThemeServerSnapshot
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
@@ -39,8 +47,17 @@ export function SiteHeader({
         document.documentElement.setAttribute("data-theme", saved);
       }
     } catch {
-      // Ignore storage access errors.
+      // Storage access may be restricted in private sessions.
     }
+  }, []);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 50);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
@@ -64,11 +81,14 @@ export function SiteHeader({
 
   return (
     <>
-      <header className={styles.header}>
-        <div className={`${styles.container} ${styles.headerInner}`}>
+      <header
+        className={`${styles.floatingHeader} ${
+          isScrolled ? styles.floatingHeaderScrolled : ""
+        }`}
+      >
+        <div className={styles.floatingHeaderInner}>
           <a href="#main-content" className={styles.brandMark}>
-            <span className={styles.brandCode}>KKN 03 · Lebakgede</span>
-            <span className={styles.brandSub}>Cakupan RW 08 sampai RW 11</span>
+            KKN 03
           </a>
 
           <nav className={styles.desktopNav} aria-label="Navigasi utama">
@@ -93,9 +113,18 @@ export function SiteHeader({
             >
               {theme === "dark" ? <SunIcon /> : <MoonIcon />}
               <span className={styles.themeLabel}>
-                {theme === "dark" ? "Mode Terang" : "Mode Gelap"}
+                {theme === "dark" ? "Terang" : "Gelap"}
               </span>
             </button>
+
+            <a
+              href={DRIVE_FOLDERS.root.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.headerCtaBtn}
+            >
+              Buka Drive
+            </a>
 
             <button
               ref={menuButtonRef}
@@ -104,6 +133,7 @@ export function SiteHeader({
               onClick={() => setMenuOpen(true)}
               aria-expanded={menuOpen}
               aria-controls="mobile-nav-drawer"
+              aria-label="Menu"
             >
               <MenuIcon />
               <span>Menu</span>
@@ -129,7 +159,7 @@ export function SiteHeader({
             className={styles.mobileDrawer}
           >
             <div className={styles.drawerHeader}>
-              <span className={styles.drawerTitle}>Navigasi KKN 03</span>
+              <span className={styles.drawerTitle}>KKN 03 Lebakgede</span>
               <button
                 type="button"
                 className={styles.iconCloseBtn}
@@ -152,6 +182,15 @@ export function SiteHeader({
                   <span aria-hidden="true">#</span>
                 </a>
               ))}
+              <a
+                href={DRIVE_FOLDERS.root.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.drawerPrimaryLink}
+                onClick={() => setMenuOpen(false)}
+              >
+                Buka Drive Kebutuhan
+              </a>
             </nav>
           </div>
         </div>

@@ -46,26 +46,25 @@ export function WilayahExplorer({
   return (
     <section
       id="wilayah"
-      className={styles.sectionAlt}
+      className={styles.evasionSection}
       aria-labelledby="wilayah-heading"
     >
-      <div className={styles.container}>
-        <div className={styles.sectionHeader}>
-          <p className={styles.sectionEyebrow}>Peta Koordinasi Lapangan</p>
-          <h2 id="wilayah-heading" className={styles.sectionTitle}>
-            Pembagian Wilayah RW 08 hingga RW 11
-          </h2>
-          <p className={styles.sectionSubtitle}>
-            Setiap RW memiliki satu penanggung jawab lapangan yang bekerja
-            bersama Sekretaris, Bendahara, Humas, dan PDD agar penyampaian
-            jadwal dan dokumentasi tetap seragam.
-          </p>
-        </div>
+      <div className={styles.centeredSectionIntro}>
+        <h2 id="wilayah-heading" className={styles.centeredSectionTitle}>
+          Koordinasi Lapangan.
+          <br />
+          RW 08 hingga RW 11.
+        </h2>
+        <p className={styles.centeredSectionLabel}>
+          Penanggung Jawab Wilayah
+        </p>
+      </div>
 
+      <div className={styles.evasionContainer}>
         <div
           role="tablist"
           aria-label="Pilih wilayah RW Lebakgede"
-          className={styles.rwTabList}
+          className={styles.rwTabListCentered}
         >
           {RW_ZONES.map((zone, index) => {
             const isSelected = zone.code === selectedRw;
@@ -100,6 +99,9 @@ export function WilayahExplorer({
         >
           <div className={styles.dossierLead}>
             <div>
+              <p className={styles.microLabelLeft}>
+                Wilayah {activeZone.numericCode} · Kelurahan Lebakgede
+              </p>
               <h3 className={styles.dossierHeading}>
                 Koordinasi {activeZone.code}
               </h3>

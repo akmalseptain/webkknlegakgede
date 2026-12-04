@@ -13,14 +13,17 @@ import {
   CloseIcon,
   ExternalArrowIcon,
   FolderIcon,
+  RefreshIcon,
 } from "./Icons";
 import styles from "./KknPortal.module.css";
 
-interface LocalPhotoPreview {
+interface GalleryItem {
   id: string;
   src: string;
   title: string;
   rw: RwCode | "Semua RW";
+  source: "drive" | "local";
+  driveUrl?: string;
 }
 
 type PhotoRwFilter = "Semua" | RwCode;
@@ -33,17 +36,25 @@ const PHOTO_FILTERS: PhotoRwFilter[] = [
   "RW 11",
 ];
 
+interface DocumentationHubProps {
+  manifest: DriveManifest;
+  onManifestUpdate: (next: DriveManifest) => void;
+  onAnnounce: (message: string) => void;
+}
+
 export function DocumentationHub({
   manifest,
+  onManifestUpdate,
   onAnnounce,
-}: {
-  manifest: DriveManifest;
-  onAnnounce: (message: string) => void;
-}) {
+}: DocumentationHubProps) {
   const [rwFilter, setRwFilter] = useState<PhotoRwFilter>("Semua");
-  const [uploadRw, setUploadRw] = useState<LocalPhotoPreview["rw"]>("RW 08");
-  const [localPhotos, setLocalPhotos] = useState<LocalPhotoPreview[]>([]);
+  const [uploadRw, setUploadRw] = useState<GalleryItem["rw"]>("RW 08");
+  const [localPhotos, setLocalPhotos] = useState<GalleryItem[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [syncState, setSyncState] = useState<"idle" | "loading" | "error">(
+    "idle"
+  );
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const lightboxRef = useRef<HTMLDivElement>(null);
@@ -56,7 +67,19 @@ export function DocumentationHub({
     };
   }, []);
 
-  const visiblePhotos = localPhotos.filter(
+  const driveGalleryItems: GalleryItem[] =
+    manifest.folders.dokumentasi.items.map((item) => ({
+      id: item.id,
+      src: item.thumbnailUrl ?? item.url ?? "",
+      title: item.name,
+      rw: item.rw ?? "Semua RW",
+      source: "drive",
+      driveUrl: item.url,
+    }));
+
+  const combinedItems = [...driveGalleryItems, ...localPhotos];
+
+  const visiblePhotos = combinedItems.filter(
     (photo) =>
       rwFilter === "Semua" ||
       photo.rw === "Semua RW" ||
@@ -75,6 +98,32 @@ export function DocumentationHub({
     };
   }, [lightboxIndex]);
 
+  async function refreshDriveDocumentation() {
+    setSyncState("loading");
+    setSyncError(null);
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    try {
+      const response = await fetch(`${basePath}/drive-manifest.json`, {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(`Status HTTP ${response.status}`);
+      }
+      const nextManifest = (await response.json()) as DriveManifest;
+      onManifestUpdate(nextManifest);
+      setSyncState("idle");
+      onAnnounce(
+        `Manifest folder DOKUMENTASI diperbarui: ${nextManifest.folders.dokumentasi.items.length} media ditemukan.`
+      );
+    } catch {
+      setSyncState("error");
+      setSyncError(
+        "Gagal memeriksa manifest folder DOKUMENTASI. Periksa koneksi jaringan lalu coba lagi."
+      );
+      onAnnounce("Gagal memeriksa status folder DOKUMENTASI.");
+    }
+  }
+
   function handleFilePick(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
@@ -88,7 +137,7 @@ export function DocumentationHub({
       return;
     }
 
-    const added: LocalPhotoPreview[] = files.map((file, idx) => {
+    const added: GalleryItem[] = files.map((file, idx) => {
       const objectUrl = URL.createObjectURL(file);
       createdUrlsRef.current.push(objectUrl);
       return {
@@ -96,6 +145,7 @@ export function DocumentationHub({
         src: objectUrl,
         title: file.name.replace(/\.[^/.]+$/, ""),
         rw: uploadRw,
+        source: "local",
       };
     });
 
@@ -136,20 +186,35 @@ export function DocumentationHub({
             </h2>
             <p className={styles.sectionSubtitle}>
               Dikelola oleh Reza (PDD). Foto yang diunggah ke folder Google
-              Drive DOKUMENTASI atau diuji di pratinjau lokal tampil di sini.
+              Drive DOKUMENTASI atau diuji lewat pratinjau lokal tampil di sini.
             </p>
           </div>
 
-          <a
-            href={DRIVE_FOLDERS.dokumentasi.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondaryBtn}
-          >
-            <FolderIcon />
-            <span>Buka Folder DOKUMENTASI</span>
-            <ExternalArrowIcon />
-          </a>
+          <div className={styles.headerRowActions}>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              onClick={refreshDriveDocumentation}
+              disabled={syncState === "loading"}
+            >
+              <RefreshIcon />
+              <span>
+                {syncState === "loading"
+                  ? "Memeriksa media..."
+                  : "Periksa status Drive"}
+              </span>
+            </button>
+            <a
+              href={DRIVE_FOLDERS.dokumentasi.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.secondaryBtn}
+            >
+              <FolderIcon />
+              <span>Folder DOKUMENTASI</span>
+              <ExternalArrowIcon />
+            </a>
+          </div>
         </div>
 
         <div className={styles.surfacePanel}>
@@ -183,15 +248,7 @@ export function DocumentationHub({
             </span>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "flex-end",
-              gap: "12px",
-              marginBottom: "20px",
-            }}
-          >
+          <div className={styles.uploadToolbar}>
             <div className={styles.fieldGroup}>
               <label htmlFor="photo-rw-select" className={styles.fieldLabel}>
                 Label RW untuk pratinjau lokal
@@ -200,7 +257,7 @@ export function DocumentationHub({
                 id="photo-rw-select"
                 value={uploadRw}
                 onChange={(e) =>
-                  setUploadRw(e.target.value as LocalPhotoPreview["rw"])
+                  setUploadRw(e.target.value as GalleryItem["rw"])
                 }
                 className={styles.textInput}
               >
@@ -213,7 +270,10 @@ export function DocumentationHub({
             </div>
 
             <div>
-              <label htmlFor="local-photo-input" className={styles.uploadLabelBtn}>
+              <label
+                htmlFor="local-photo-input"
+                className={styles.uploadLabelBtn}
+              >
                 Pratinjau foto dari perangkat
               </label>
               <input
@@ -227,6 +287,48 @@ export function DocumentationHub({
             </div>
           </div>
 
+          {syncState === "loading" && (
+            <div
+              className={styles.stateBox}
+              role="status"
+              aria-live="polite"
+              style={{ marginBottom: "18px" }}
+            >
+              <p className={styles.stateTitle}>
+                Memeriksa folder DOKUMENTASI
+              </p>
+              <p className={styles.stateDesc}>
+                Membaca daftar foto dan berkas arsip terbaru dari Google Drive
+                Kelompok 3.
+              </p>
+              <div className={styles.loadingBar} aria-hidden="true">
+                <div className={styles.loadingBarInner} />
+              </div>
+            </div>
+          )}
+
+          {syncState === "error" && (
+            <div
+              className={`${styles.stateBox} ${styles.stateError}`}
+              role="alert"
+              style={{ marginBottom: "18px" }}
+            >
+              <p className={styles.stateTitle}>
+                Status folder DOKUMENTASI gagal dimuat
+              </p>
+              <p className={styles.stateDesc}>{syncError}</p>
+              <div className={styles.stateActions}>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={refreshDriveDocumentation}
+                >
+                  Coba muat ulang
+                </button>
+              </div>
+            </div>
+          )}
+
           {uploadError && (
             <div
               className={`${styles.stateBox} ${styles.stateError}`}
@@ -238,13 +340,14 @@ export function DocumentationHub({
             </div>
           )}
 
-          {visiblePhotos.length === 0 ? (
+          {syncState !== "loading" && visiblePhotos.length === 0 ? (
             <div className={styles.stateBox}>
               <h3 className={styles.stateTitle}>
                 Folder DOKUMENTASI belum memiliki foto
               </h3>
               <p className={styles.stateDesc}>
-                Saat ini folder Google Drive DOKUMENTASI berisi 0 berkas media.
+                Saat ini folder Google Drive DOKUMENTASI (pemeriksaan terakhir{" "}
+                {manifest.lastCheckedIso.slice(0, 10)}) berisi 0 berkas media.
                 Reza (PDD) atau anggota tiap RW dapat mengunggah foto langsung ke
                 Drive atau mencoba tata letak galeri lewat tombol pratinjau foto
                 lokal di atas.
@@ -263,50 +366,71 @@ export function DocumentationHub({
               </div>
             </div>
           ) : (
-            <div className={styles.galleryGrid}>
-              {visiblePhotos.map((photo, index) => (
-                <article key={photo.id} className={styles.photoCard}>
-                  <button
-                    type="button"
-                    className={styles.photoTrigger}
-                    onClick={() => setLightboxIndex(index)}
-                    aria-label={`Perbesar foto ${photo.title}`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URL previews require native img */}
-                    <img
-                      src={photo.src}
-                      alt={`Dokumentasi ${photo.rw}: ${photo.title}`}
-                      width={640}
-                      height={480}
-                      className={styles.photoImage}
-                    />
-                  </button>
-                  <div className={styles.photoBody}>
-                    <div className={styles.draftTop}>
-                      <span className={styles.roleTag}>{photo.rw}</span>
-                      <span className={styles.draftBadge}>Pratinjau lokal</span>
-                    </div>
-                    <p className={styles.draftTitle}>{photo.title}</p>
-                    <div className={styles.photoFooter}>
+            visiblePhotos.length > 0 && (
+              <div className={styles.galleryGrid}>
+                {visiblePhotos.map((photo, index) => (
+                  <article key={photo.id} className={styles.photoCard}>
+                    {photo.src ? (
                       <button
                         type="button"
-                        className={styles.textActionBtn}
+                        className={styles.photoTrigger}
                         onClick={() => setLightboxIndex(index)}
+                        aria-label={`Perbesar foto ${photo.title}`}
                       >
-                        Lihat penuh
+                        {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URLs & external Drive thumbnails use img */}
+                        <img
+                          src={photo.src}
+                          alt={`Dokumentasi ${photo.rw}: ${photo.title}`}
+                          width={640}
+                          height={480}
+                          className={styles.photoImage}
+                        />
                       </button>
-                      <button
-                        type="button"
-                        className={styles.dangerBtn}
-                        onClick={() => removePhoto(photo.id)}
-                      >
-                        Hapus
-                      </button>
+                    ) : null}
+                    <div className={styles.photoBody}>
+                      <div className={styles.draftTop}>
+                        <span className={styles.roleTag}>{photo.rw}</span>
+                        <span className={styles.draftBadge}>
+                          {photo.source === "drive"
+                            ? "Google Drive"
+                            : "Pratinjau lokal"}
+                        </span>
+                      </div>
+                      <p className={styles.draftTitle}>{photo.title}</p>
+                      <div className={styles.photoFooter}>
+                        {photo.src && (
+                          <button
+                            type="button"
+                            className={styles.textActionBtn}
+                            onClick={() => setLightboxIndex(index)}
+                          >
+                            Lihat penuh
+                          </button>
+                        )}
+                        {photo.source === "drive" && photo.driveUrl ? (
+                          <a
+                            href={photo.driveUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.textActionBtn}
+                          >
+                            Buka di Drive
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.dangerBtn}
+                            onClick={() => removePhoto(photo.id)}
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+                  </article>
+                ))}
+              </div>
+            )
           )}
         </div>
       </div>

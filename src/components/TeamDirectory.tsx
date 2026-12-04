@@ -82,6 +82,8 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
           </div>
         </div>
 
+        <p className={styles.memberSummary}>{member.summary}</p>
+
         <div className={styles.memberMetaRow}>
           {member.secondaryRole ? (
             <span className={styles.roleTag}>{member.secondaryRole}</span>
@@ -99,18 +101,17 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
   return (
     <section
       id="tim"
-      className={styles.section}
+      className={styles.evasionSection}
       aria-labelledby="tim-heading"
     >
-      <div className={styles.container}>
-        <div className={styles.sectionHeader}>
-          <p className={styles.sectionEyebrow}>Struktur Kelompok 3</p>
-          <h2 id="tim-heading" className={styles.sectionTitle}>
-            Susunan Pengurus dan Penanggung Jawab
+      <div className={styles.evasionContainer}>
+        <div className={styles.leftSectionHeader}>
+          <h2 id="tim-heading" className={styles.leftSectionTitle}>
+            Struktur Tim
           </h2>
-          <p className={styles.sectionSubtitle}>
-            Saring berdasarkan divisi atau cari nama anggota untuk melihat peran
-            ganda dan alur koordinasinya.
+          <p className={styles.leftSectionSubtitle}>
+            Susunan pengurus inti, penanggung jawab RW 08 sampai RW 11, PDD,
+            serta Humas Kelompok 3 dengan avatar inisial tipografis.
           </p>
         </div>
 

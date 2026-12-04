@@ -80,7 +80,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
           </div>
         )}
 
-        <p>{member.summary}</p>
+        <p className={styles.modalSummaryText}>{member.summary}</p>
 
         <div>
           <p className={styles.matrixLabel}>Alur Koordinasi Utama</p>

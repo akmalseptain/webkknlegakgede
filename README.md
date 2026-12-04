@@ -1,11 +1,11 @@
 # Web Kelompok 3 KKN Lebakgede
 
-Portal koordinasi dan informasi Kelompok 3 KKN Kelurahan Lebakgede (cakupan RW 08, RW 09, RW 10, dan RW 11), dibangun menggunakan Next.js (App Router, static export) dan React.
+Portal edukasi dan koordinasi Kelompok 3 KKN Kelurahan Lebakgede (cakupan RW 08, RW 09, RW 10, dan RW 11), dibangun menggunakan Next.js (App Router, static export) dan React dengan memadukan latar animasi piksel dari `pixelated-background-animated` serta tata letak dan tipografi dari `evasion-ecommerce-template`.
 
 ## Struktur Tim
 
-- Ketua: Revan (juga Penanggung Jawab RW 09)
-- Wakil Ketua: Abdul (juga Penanggung Jawab RW 10)
+- Ketua: Revan (merangkap Penanggung Jawab RW 09)
+- Wakil Ketua: Abdul (merangkap Penanggung Jawab RW 10)
 - Penanggung Jawab RW 08: Akmal
 - Penanggung Jawab RW 11: Gio
 - Sekretaris: Peka dan Khansa
@@ -31,7 +31,7 @@ npm run dev
 
 ## Build Statis dan Deploy GitHub Pages
 
-Workflow otomatis berada di `.github/workflows/deploy.yml` dan akan berjalan setiap kali ada push ke branch `main`, dengan `NEXT_PUBLIC_BASE_PATH=/webkknlegakgede`.
+Workflow otomatis berada di `.github/workflows/deploy.yml` dan berjalan setiap kali ada push ke branch `main`, dengan `NEXT_PUBLIC_BASE_PATH=/webkknlegakgede`.
 
 ```bash
 NEXT_PUBLIC_BASE_PATH=/webkknlegakgede npm run build

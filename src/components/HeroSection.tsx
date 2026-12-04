@@ -1,126 +1,87 @@
-import {
-  DRIVE_FOLDERS,
-  RW_ZONES,
-  type RwCode,
-  TEAM_MEMBERS,
-} from "@/data/kkn-data";
-import { ExternalArrowIcon, FolderIcon } from "./Icons";
+import { DRIVE_FOLDERS } from "@/data/kkn-data";
+import { PauseIcon, PlayIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
+import { PixelatedCanvas } from "./PixelatedCanvas";
 
 interface HeroSectionProps {
-  selectedRw: RwCode;
-  onSelectRw: (rw: RwCode) => void;
-  onInspectPj: (memberId: string) => void;
+  motionPaused: boolean;
+  onToggleMotion: () => void;
 }
 
 export function HeroSection({
-  selectedRw,
-  onSelectRw,
-  onInspectPj,
+  motionPaused,
+  onToggleMotion,
 }: HeroSectionProps) {
-  const activeZone =
-    RW_ZONES.find((zone) => zone.code === selectedRw) ?? RW_ZONES[0];
-
   return (
-    <section className={styles.heroSection} aria-labelledby="hero-heading">
-      <div className={`${styles.container} ${styles.heroGrid}`}>
-        <div>
-          <p className={styles.heroKicker}>
-            Kelompok 3 KKN · Kelurahan Lebakgede
-          </p>
-          <h1 id="hero-heading" className={styles.heroTitle}>
-            Satu pusat koordinasi untuk empat wilayah RW di Lebakgede.
+    <section className={styles.heroOuter} aria-labelledby="hero-heading">
+      <div className={styles.heroCanvasStage}>
+        <PixelatedCanvas
+          animationSpeed={2.8}
+          totalSize={8}
+          dotSize={4}
+          paused={motionPaused}
+          colors={[
+            [0, 180, 0],
+            [0, 220, 0],
+            [100, 255, 100],
+          ]}
+          opacities={[0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.92, 1, 1]}
+        />
+
+        {/* Targeted glow accent #1 (R-13) + readability gradient matching HeroWithCanvasReveal */}
+        <div className={styles.heroGlowOverlay} aria-hidden="true" />
+        <div className={styles.heroContrastScrim} aria-hidden="true" />
+
+        <div className={styles.heroSpacer} aria-hidden="true" />
+
+        <div className={styles.heroCenterBlock}>
+          <h1 id="hero-heading" className={styles.heroCenterTitle}>
+            Ruang Belajar &amp; Koordinasi Lebakgede
           </h1>
-          <p className={styles.heroLead}>
-            Portal kerja Kelompok 3 untuk menyelaraskan penanggung jawab RW 08
-            hingga RW 11, pengurus inti, jadwal kelas, serta arsip dokumentasi
-            yang terhubung ke Google Drive kebutuhan tim.
+          <p className={styles.heroCenterLead}>
+            Portal edukasi Kelompok 3 KKN Kelurahan Lebakgede untuk jadwal kelas
+            warga, koordinasi RW 08 hingga RW 11, struktur pengurus, serta arsip
+            Google Drive.
           </p>
 
-          <div className={styles.heroActions}>
-            <a href="#tim" className={styles.primaryBtn}>
-              Lihat Struktur Tim
+          <div className={styles.heroActionGroup}>
+            <a href="#jadwal" className={styles.heroGreenBtn}>
+              Lihat Jadwal Kelas
             </a>
             <a
               href={DRIVE_FOLDERS.root.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={styles.secondaryBtn}
+              className={styles.heroOutlineBtn}
             >
-              <FolderIcon />
-              <span>Buka Drive Kebutuhan</span>
-              <ExternalArrowIcon />
+              Drive Kebutuhan
             </a>
+            <button
+              type="button"
+              onClick={onToggleMotion}
+              aria-pressed={motionPaused}
+              className={styles.heroMotionBtn}
+            >
+              {motionPaused ? <PlayIcon /> : <PauseIcon />}
+              <span>{motionPaused ? "Putar piksel" : "Jeda piksel"}</span>
+            </button>
           </div>
-
-          <dl className={styles.heroFacts}>
-            <div className={styles.heroFactItem}>
-              <dt className={styles.heroFactLabel}>Anggota aktif</dt>
-              <dd className={styles.heroFactValue}>{TEAM_MEMBERS.length}</dd>
-            </div>
-            <div className={styles.heroFactItem}>
-              <dt className={styles.heroFactLabel}>Wilayah RW</dt>
-              <dd className={styles.heroFactValue}>{RW_ZONES.length}</dd>
-            </div>
-            <div className={styles.heroFactItem}>
-              <dt className={styles.heroFactLabel}>Folder Drive</dt>
-              <dd className={styles.heroFactValue}>2</dd>
-            </div>
-          </dl>
         </div>
 
-        <aside
-          className={styles.heroSwitcher}
-          aria-label="Pemilih cepat penanggung jawab RW"
-        >
-          <div className={styles.switcherHeader}>
-            <h2 className={styles.switcherTitle}>Penanggung Jawab RW</h2>
-            <span className={styles.switcherHint}>Pilih wilayah</span>
-          </div>
+        <div className={styles.heroWordmarkRow}>
+          <p className={styles.heroDisplayWordmark} aria-hidden="true">
+            LEBAKGEDE
+          </p>
+        </div>
+      </div>
 
-          <div className={styles.rwButtonGrid}>
-            {RW_ZONES.map((zone) => {
-              const isSelected = zone.code === selectedRw;
-              return (
-                <button
-                  key={zone.id}
-                  type="button"
-                  onClick={() => onSelectRw(zone.code)}
-                  aria-pressed={isSelected}
-                  className={`${styles.rwSwitchBtn} ${
-                    isSelected ? styles.rwSwitchBtnActive : ""
-                  }`}
-                >
-                  <span className={styles.rwSwitchCode}>{zone.code}</span>
-                  <span className={styles.rwSwitchPj}>{zone.pjName}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.switcherPreview}>
-            <div className={styles.previewTop}>
-              <span className={styles.previewCode}>{activeZone.code}</span>
-              <span className={styles.roleTag}>
-                PJ: {activeZone.pjName}
-                {activeZone.pjExtraRole ? ` (${activeZone.pjExtraRole})` : ""}
-              </span>
-            </div>
-            <p className={styles.previewDesc}>{activeZone.focusNote}</p>
-            <div className={styles.previewActions}>
-              <button
-                type="button"
-                className={styles.textActionBtn}
-                onClick={() => onInspectPj(activeZone.pjMemberId)}
-              >
-                Detail peran {activeZone.pjName}
-              </button>
-              <a href="#wilayah" className={styles.textActionBtn}>
-                Lihat koordinasi {activeZone.shortLabel}
-              </a>
-            </div>
-          </div>
-        </aside>
+      {/* Evasion Tagline Section */}
+      <div className={styles.taglineSection}>
+        <p className={styles.taglineText}>
+          Terjadwal, terkoordinasi,
+          <br />
+          dan terbuka bagi warga RW 08 sampai RW 11.
+        </p>
       </div>
     </section>
   );

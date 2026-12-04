@@ -1,23 +1,23 @@
 import type { Metadata } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-inter",
   display: "swap",
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Kelompok 3 KKN Lebakgede | Portal Koordinasi RW 08 sampai RW 11",
+  title: "KKN 03 Lebakgede | Portal Edukasi & Koordinasi RW 08 sampai RW 11",
   description:
-    "Portal informasi resmi Kelompok 3 KKN Kelurahan Lebakgede: pembagian penanggung jawab RW 08 hingga RW 11, struktur pengurus, jadwal kelas, dan arsip dokumentasi.",
+    "Portal edukasi dan koordinasi Kelompok 3 KKN Kelurahan Lebakgede: jadwal kelas warga, penanggung jawab RW 08 hingga RW 11, struktur tim, serta arsip dokumentasi Google Drive.",
 };
 
 const themeInitScript = `(function(){try{var saved=localStorage.getItem("kkn-theme");if(saved==="light"||saved==="dark"){document.documentElement.setAttribute("data-theme",saved);return;}if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){document.documentElement.setAttribute("data-theme","dark");}}catch(e){}})();`;
@@ -31,13 +31,13 @@ export default function RootLayout({
     <html
       lang="id"
       data-theme="light"
-      className={`${fraunces.variable} ${plusJakarta.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body>
+      <body className="antialiased">
         <a href="#main-content" className="skip-link">
           Lewati ke konten utama
         </a>

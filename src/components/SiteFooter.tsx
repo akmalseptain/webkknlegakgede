@@ -1,43 +1,94 @@
 import { DRIVE_FOLDERS } from "@/data/kkn-data";
-import { ExternalArrowIcon, FolderIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 export function SiteFooter() {
   return (
     <footer className={styles.footer}>
-      <div className={`${styles.container} ${styles.footerInner}`}>
-        <div>
-          <p className={styles.footerBrand}>Kelompok 3 KKN Lebakgede</p>
-          <p className={styles.footerDesc}>
-            Portal koordinasi kegiatan mahasiswa KKN untuk wilayah RW 08, RW 09,
-            RW 10, dan RW 11 Kelurahan Lebakgede.
-          </p>
-          <a
-            href={DRIVE_FOLDERS.root.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.footerDriveLink}
-          >
-            <FolderIcon />
-            <span>Folder Google Drive KEBUTUHAN KKN KEL 3</span>
-            <ExternalArrowIcon />
-          </a>
-        </div>
+      <div className={styles.footerTop}>
+        <div className={styles.footerGrid}>
+          <div className={styles.footerBrandCol}>
+            <a href="#main-content" className={styles.footerLogo}>
+              KKN 03
+            </a>
+            <p className={styles.footerDesc}>
+              Portal edukasi dan koordinasi lapangan Kelompok 3 KKN Kelurahan
+              Lebakgede untuk wilayah RW 08, RW 09, RW 10, dan RW 11.
+            </p>
+          </div>
 
-        <nav className={styles.footerNav} aria-label="Navigasi kaki halaman">
-          <a href="#wilayah" className={styles.footerLink}>
-            Wilayah RW
-          </a>
-          <a href="#tim" className={styles.footerLink}>
-            Struktur Tim
-          </a>
-          <a href="#jadwal" className={styles.footerLink}>
-            Jadwal Kelas
-          </a>
-          <a href="#dokumentasi" className={styles.footerLink}>
-            Dokumentasi
-          </a>
-        </nav>
+          <div>
+            <h3 className={styles.footerColHeading}>Navigasi</h3>
+            <ul className={styles.footerLinkList}>
+              <li>
+                <a href="#program" className={styles.footerLink}>
+                  Program Edukasi
+                </a>
+              </li>
+              <li>
+                <a href="#wilayah" className={styles.footerLink}>
+                  Wilayah RW 08 - 11
+                </a>
+              </li>
+              <li>
+                <a href="#tim" className={styles.footerLink}>
+                  Struktur Tim
+                </a>
+              </li>
+              <li>
+                <a href="#jadwal" className={styles.footerLink}>
+                  Jadwal Kelas
+                </a>
+              </li>
+              <li>
+                <a href="#dokumentasi" className={styles.footerLink}>
+                  Dokumentasi
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className={styles.footerColHeading}>Google Drive</h3>
+            <ul className={styles.footerLinkList}>
+              <li>
+                <a
+                  href={DRIVE_FOLDERS.root.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.footerLink}
+                >
+                  KEBUTUHAN KKN KEL 3
+                </a>
+              </li>
+              <li>
+                <a
+                  href={DRIVE_FOLDERS.jadwalKelas.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.footerLink}
+                >
+                  JADWAL KELAS
+                </a>
+              </li>
+              <li>
+                <a
+                  href={DRIVE_FOLDERS.dokumentasi.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.footerLink}
+                >
+                  DOKUMENTASI
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.footerBottom}>
+        <p className={styles.footerCopyright}>
+          Kelompok 3 KKN Kelurahan Lebakgede · RW 08 sampai RW 11
+        </p>
       </div>
     </footer>
   );

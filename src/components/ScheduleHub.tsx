@@ -22,19 +22,20 @@ type RwFilter = "Semua" | RwCode;
 const RW_FILTERS: RwFilter[] = ["Semua", "RW 08", "RW 09", "RW 10", "RW 11"];
 
 interface ScheduleHubProps {
-  initialManifest: DriveManifest;
+  manifest: DriveManifest;
+  onManifestUpdate: (next: DriveManifest) => void;
   activeRwFilter: RwFilter;
   onChangeRwFilter: (rw: RwFilter) => void;
   onAnnounce: (message: string) => void;
 }
 
 export function ScheduleHub({
-  initialManifest,
+  manifest,
+  onManifestUpdate,
   activeRwFilter,
   onChangeRwFilter,
   onAnnounce,
 }: ScheduleHubProps) {
-  const [manifest, setManifest] = useState<DriveManifest>(initialManifest);
   const [syncState, setSyncState] = useState<"idle" | "loading" | "error">(
     "idle"
   );
@@ -81,7 +82,7 @@ export function ScheduleHub({
         throw new Error(`Status HTTP ${response.status}`);
       }
       const nextManifest = (await response.json()) as DriveManifest;
-      setManifest(nextManifest);
+      onManifestUpdate(nextManifest);
       setSyncState("idle");
       onAnnounce(
         `Manifest folder JADWAL KELAS diperbarui: ${nextManifest.folders.jadwalKelas.items.length} file ditemukan.`
@@ -152,7 +153,8 @@ export function ScheduleHub({
             </h2>
             <p className={styles.sectionSubtitle}>
               Terhubung dengan folder Google Drive JADWAL KELAS yang dikelola
-              oleh Sekretaris (Peka dan Khansa).
+              oleh Sekretaris (Peka dan Khansa) untuk pembelajaran warga RW 08
+              hingga RW 11.
             </p>
           </div>
 
