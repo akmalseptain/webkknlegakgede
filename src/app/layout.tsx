@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Pixelify_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono, Pixelify_Sans } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 const pixelifySans = Pixelify_Sans({
   subsets: ["latin"],
@@ -37,7 +43,7 @@ export default function RootLayout({
     <html
       lang="id"
       data-theme="light"
-      className={`${pixelifySans.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${pixelifySans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

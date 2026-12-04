@@ -93,10 +93,10 @@ body {
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-pixel), var(--font-mono), system-ui, sans-serif;
-  font-size: 1.05rem;
-  line-height: 1.62;
-  letter-spacing: 0.015em;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.65;
+  letter-spacing: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.2s ease, color 0.2s ease;

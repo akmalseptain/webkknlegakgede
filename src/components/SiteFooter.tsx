@@ -1,23 +1,17 @@
 import { DRIVE_FOLDERS } from "@/data/kkn-data";
 import styles from "./KknPortal.module.css";
-import { UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
-export function SiteFooter({
-  motionPaused = false,
-}: {
-  motionPaused?: boolean;
-}) {
+export function SiteFooter() {
   return (
     <footer className={styles.footer}>
       <div className={styles.footerTop}>
         <div className={styles.footerGrid}>
           <div className={styles.footerBrandCol}>
             <a href="#main-content" className={styles.footerLogo}>
-              <UnikomAsciiEmblem size={40} paused={motionPaused} decorative />
-              <span>UNIKOM · KKN 03</span>
+              <span>KKN 03 Lebakgede</span>
             </a>
             <p className={styles.footerDesc}>
-              Portal edukasi dan koordinasi lapangan Mahasiswa Universitas
+              Portal edukasi sampah dan koordinasi lapangan Mahasiswa Universitas
               Komputer Indonesia (UNIKOM) Kelompok 3 KKN Kelurahan Lebakgede
               untuk wilayah RW 08, RW 09, RW 10, dan RW 11.
             </p>
@@ -27,28 +21,28 @@ export function SiteFooter({
             <h3 className={styles.footerColHeading}>Navigasi</h3>
             <ul className={styles.footerLinkList}>
               <li>
+                <a href="#edukasi" className={styles.footerLink}>
+                  Edukasi Sampah
+                </a>
+              </li>
+              <li>
                 <a href="#unikom" className={styles.footerLink}>
                   Identitas UNIKOM
                 </a>
               </li>
               <li>
-                <a href="#program" className={styles.footerLink}>
-                  Program Edukasi
-                </a>
-              </li>
-              <li>
                 <a href="#wilayah" className={styles.footerLink}>
-                  Wilayah RW 08 - 11
+                  Wilayah &amp; Tim
                 </a>
               </li>
               <li>
-                <a href="#tim" className={styles.footerLink}>
-                  Struktur Tim
+                <a href="#kuliah" className={styles.footerLink}>
+                  Jadwal Kuliah Anggota
                 </a>
               </li>
               <li>
-                <a href="#jadwal" className={styles.footerLink}>
-                  Jadwal Kelas
+                <a href="#operasional" className={styles.footerLink}>
+                  Operasional &amp; Laporan
                 </a>
               </li>
               <li>

@@ -15,26 +15,21 @@ import {
   subscribeStore,
   toggleThemeMode,
 } from "@/lib/local-store";
-import { CloseIcon, MenuIcon, MoonIcon, PauseIcon, PlayIcon, SunIcon } from "./Icons";
+import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
-import { UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
 const NAV_ITEMS = [
-  { href: "#unikom", label: "UNIKOM" },
+  { href: "#edukasi", label: "Edukasi" },
+  { href: "#kuliah", label: "Kuliah" },
+  { href: "#operasional", label: "Operasional" },
   { href: "#wilayah", label: "Wilayah" },
-  { href: "#tim", label: "Tim" },
-  { href: "#jadwal", label: "Jadwal" },
   { href: "#dokumentasi", label: "Dokumentasi" },
 ] as const;
 
 export function SiteHeader({
   onAnnounce,
-  motionPaused,
-  onToggleMotion,
 }: {
   onAnnounce: (message: string) => void;
-  motionPaused: boolean;
-  onToggleMotion: () => void;
 }) {
   const theme = useSyncExternalStore(
     subscribeStore,
@@ -94,8 +89,7 @@ export function SiteHeader({
       >
         <div className={styles.floatingHeaderInner}>
           <a href="#main-content" className={styles.brandMark}>
-            <UnikomAsciiEmblem size={32} paused={motionPaused} decorative />
-            <span>KKN 03</span>
+            <span>KKN 03 Lebakgede</span>
           </a>
 
           <nav className={styles.desktopNav} aria-label="Navigasi utama">
@@ -107,20 +101,6 @@ export function SiteHeader({
           </nav>
 
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              className={styles.headerIconBtn}
-              onClick={onToggleMotion}
-              aria-pressed={motionPaused}
-              aria-label={
-                motionPaused
-                  ? "Putar hujan piksel latar"
-                  : "Jeda hujan piksel latar"
-              }
-            >
-              {motionPaused ? <PlayIcon /> : <PauseIcon />}
-            </button>
-
             <button
               type="button"
               className={styles.themeButton}
@@ -181,8 +161,7 @@ export function SiteHeader({
           >
             <div className={styles.drawerHeader}>
               <span className={styles.drawerTitle}>
-                <UnikomAsciiEmblem size={30} paused={motionPaused} decorative />
-                <span>UNIKOM · KKN 03</span>
+                <span>KKN 03 Lebakgede</span>
               </span>
               <button
                 type="button"
