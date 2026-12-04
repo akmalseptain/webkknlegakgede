@@ -279,9 +279,13 @@ export function PixelatedCanvas({
             );
             gl.uniform3fv(uColorsLoc, flatColors);
             gl.uniform1fv(uOpLoc, new Float32Array(normalizedOpacities));
-            const initDpr = Math.min(window.devicePixelRatio || 1, 2);
-            gl.uniform1f(uTotalLoc, totalSize * initDpr);
-            gl.uniform1f(uDotLoc, dotSize * initDpr);
+            const initScale = skipIntersectionPause
+              ? totalSize % 6 === 0 && dotSize % 6 === 0
+                ? 1 / 6
+                : 1
+              : Math.min(window.devicePixelRatio || 1, 2);
+            gl.uniform1f(uTotalLoc, totalSize * initScale);
+            gl.uniform1f(uDotLoc, dotSize * initScale);
             gl.uniform1f(uSpeedLoc, animationSpeed);
             gl.uniform1f(uMaxAlphaLoc, maxAlpha);
             gl.uniform1f(uIsRainLoc, variant === "rain" ? 1.0 : 0.0);
@@ -301,9 +305,19 @@ export function PixelatedCanvas({
 
     const syncSize = () => {
       const rect = parent.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const nextW = Math.max(1, Math.floor(rect.width * dpr));
-      const nextH = Math.max(1, Math.floor(rect.height * dpr));
+      const useSubGrid =
+        Boolean(gl && program) &&
+        skipIntersectionPause &&
+        totalSize % 6 === 0 &&
+        dotSize % 6 === 0;
+      const scale = useSubGrid
+        ? 1 / 6
+        : skipIntersectionPause
+          ? 1
+          : Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.max(1, Math.ceil(rect.width * scale));
+      const nextH = Math.max(1, Math.ceil(rect.height * scale));
+      canvas.style.imageRendering = useSubGrid ? "pixelated" : "";
       if (canvas.width !== nextW || canvas.height !== nextH) {
         canvas.width = nextW;
         canvas.height = nextH;
@@ -314,8 +328,8 @@ export function PixelatedCanvas({
         gl.useProgram(program);
         gl.viewport(0, 0, width, height);
         gl.uniform2f(uResLoc, width, height);
-        gl.uniform1f(uTotalLoc, totalSize * dpr);
-        gl.uniform1f(uDotLoc, dotSize * dpr);
+        gl.uniform1f(uTotalLoc, totalSize * scale);
+        gl.uniform1f(uDotLoc, dotSize * scale);
       }
     };
 
@@ -333,7 +347,9 @@ export function PixelatedCanvas({
 
       if (!ctx2d) return;
       ctx2d.clearRect(0, 0, width, height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = skipIntersectionPause
+        ? 1
+        : Math.min(window.devicePixelRatio || 1, 2);
       const step = Math.max(4, totalSize * dpr);
       const size = Math.max(2, dotSize * dpr);
       const cols = Math.ceil(width / step);
@@ -411,7 +427,7 @@ export function PixelatedCanvas({
       let lastDraw = 0;
       const renderLoop = (now: number) => {
         if (!skipIntersectionPause && !isVisible) return;
-        if (now - lastDraw >= 30) {
+        if (now - lastDraw >= 50) {
           const elapsed = (now - startTime) / 1000;
           frozenTime = elapsed;
           drawFrame(elapsed);

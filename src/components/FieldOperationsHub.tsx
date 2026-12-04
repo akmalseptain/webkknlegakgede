@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   DRIVE_FOLDERS,
   REPORT_CATEGORIES,
@@ -11,7 +17,6 @@ import {
   type WasteCategoryId,
 } from "@/data/kkn-data";
 import {
-  addAttendanceBackup,
   addReportMaterial,
   addResidentRecord,
   addWeighLog,
@@ -26,18 +31,22 @@ import {
   getResidentsSnapshot,
   getWeighLogsServerSnapshot,
   getWeighLogsSnapshot,
+  mergeAttendanceBackups,
+  parseAttendanceCsv,
   removeAttendanceBackup,
   removeReportMaterial,
   removeResidentRecord,
   removeWeighLog,
   type ReportMaterialItem,
   type ResidentRecord,
+  serializeAttendanceCsv,
   subscribeStore,
   toCsvString,
   updateReportMaterials,
+  upsertAttendanceBackup,
   type WasteWeighLog,
 } from "@/lib/local-store";
-import { ExternalArrowIcon } from "./Icons";
+import { ExternalArrowIcon, RefreshIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 type OpsTabId = "timbangan" | "warga" | "presensi" | "laporan";
@@ -110,6 +119,9 @@ export function FieldOperationsHub({
   const [residentError, setResidentError] = useState<string | null>(null);
 
   // Module 4: Backup Presensi form state
+  const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(
+    null
+  );
   const [presensiDate, setPresensiDate] = useState(todayIsoDate);
   const [presensiActivity, setPresensiActivity] = useState("");
   const [presensiRecorder, setPresensiRecorder] = useState("Peka");
@@ -119,6 +131,17 @@ export function FieldOperationsHub({
     Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"]))
   );
   const [presensiError, setPresensiError] = useState<string | null>(null);
+  const [presensiSyncState, setPresensiSyncState] = useState<
+    "idle" | "loading" | "error"
+  >("idle");
+  const [presensiSyncNote, setPresensiSyncNote] = useState<string | null>(null);
+  const [publishPanelOpen, setPublishPanelOpen] = useState(false);
+  const [githubToken, setGithubToken] = useState("");
+  const [publishState, setPublishState] = useState<
+    "idle" | "publishing" | "done" | "error"
+  >("idle");
+  const [publishMessage, setPublishMessage] = useState<string | null>(null);
+  const csvUploadInputRef = useRef<HTMLInputElement>(null);
 
   // Module 3: Bahan buat laporan form state
   const [reportTitle, setReportTitle] = useState("");
@@ -274,14 +297,152 @@ export function FieldOperationsHub({
     onAnnounce("Data warga diunduh dalam format CSV.");
   }
 
-  // --- Module 4 handlers ---
+  // --- Module 4 handlers (Cross-Device 1-CSV Presensi) ---
+  const applyMasterSyncResult = useCallback(
+    (rows: AttendanceBackupRecord[], silent: boolean) => {
+      const { added, updated } = mergeAttendanceBackups(rows);
+      setPresensiSyncState("idle");
+      setPresensiSyncNote(
+        `Terhubung ke 1 master CSV (presensi-kkn03.csv): ${rows.length} sesi di server.`
+      );
+      if (!silent) {
+        onAnnounce(
+          `Sinkron presensi selesai: ${added} ditambahkan, ${updated} diperbarui dari master CSV.`
+        );
+      }
+    },
+    [onAnnounce]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    const isLiveGitHubPages =
+      typeof window !== "undefined" &&
+      window.location.hostname.endsWith("github.io");
+    const candidates = isLiveGitHubPages
+      ? [
+          `https://raw.githubusercontent.com/akmalseptain/webkknlegakgede/main/public/presensi-kkn03.csv?ts=${Date.now()}`,
+          `${basePath}/presensi-kkn03.csv`,
+        ]
+      : [`${basePath}/presensi-kkn03.csv`];
+
+    void (async () => {
+      let fetchedText: string | null = null;
+      for (const url of candidates) {
+        try {
+          const response = await fetch(url, { cache: "no-store" });
+          if (response.ok) {
+            fetchedText = await response.text();
+            break;
+          }
+        } catch {
+          // Try next master source
+        }
+      }
+      if (!active) return;
+      if (fetchedText === null) {
+        setPresensiSyncState("error");
+        setPresensiSyncNote(
+          "Gagal memuat master presensi-kkn03.csv. Periksa jaringan lalu coba sinkron ulang."
+        );
+        return;
+      }
+      try {
+        const remoteRows = parseAttendanceCsv(fetchedText);
+        applyMasterSyncResult(remoteRows, true);
+      } catch {
+        setPresensiSyncState("error");
+        setPresensiSyncNote(
+          "Isi file presensi-kkn03.csv tidak sesuai format header standar."
+        );
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [applyMasterSyncResult]);
+
+  async function handleManualMasterSync() {
+    setPresensiSyncState("loading");
+    setPresensiSyncNote(null);
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    const isLiveGitHubPages =
+      typeof window !== "undefined" &&
+      window.location.hostname.endsWith("github.io");
+    const candidates = isLiveGitHubPages
+      ? [
+          `https://raw.githubusercontent.com/akmalseptain/webkknlegakgede/main/public/presensi-kkn03.csv?ts=${Date.now()}`,
+          `${basePath}/presensi-kkn03.csv`,
+        ]
+      : [`${basePath}/presensi-kkn03.csv`];
+
+    let fetchedText: string | null = null;
+    for (const url of candidates) {
+      try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (response.ok) {
+          fetchedText = await response.text();
+          break;
+        }
+      } catch {
+        // Try next source
+      }
+    }
+
+    if (fetchedText === null) {
+      setPresensiSyncState("error");
+      setPresensiSyncNote(
+        "Gagal memuat master presensi-kkn03.csv. Periksa jaringan lalu coba sinkron ulang."
+      );
+      onAnnounce("Gagal menyinkronkan data presensi lintas perangkat.");
+      return;
+    }
+
+    try {
+      const remoteRows = parseAttendanceCsv(fetchedText);
+      applyMasterSyncResult(remoteRows, false);
+    } catch {
+      setPresensiSyncState("error");
+      setPresensiSyncNote(
+        "Isi file presensi-kkn03.csv tidak sesuai format header standar."
+      );
+    }
+  }
+
   function handleMarkAllPresent() {
     setPresensiStatuses(
       Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"]))
     );
   }
 
-  function handleAddAttendance(event: React.FormEvent<HTMLFormElement>) {
+  function handleStartEditAttendance(record: AttendanceBackupRecord) {
+    setEditingAttendanceId(record.id);
+    setPresensiDate(record.dateIso);
+    setPresensiActivity(record.activity);
+    setPresensiRecorder(record.recordedBy);
+    setPresensiStatuses(
+      Object.fromEntries(
+        TEAM_MEMBERS.map((member) => {
+          const match = record.entries.find((e) => e.memberId === member.id);
+          return [member.id, match?.status ?? "Hadir"];
+        })
+      )
+    );
+    setPresensiError(null);
+    onAnnounce(
+      `Menyunting sesi presensi "${record.activity}" (${record.dateIso}).`
+    );
+  }
+
+  function handleCancelEditAttendance() {
+    setEditingAttendanceId(null);
+    setPresensiActivity("");
+    setPresensiError(null);
+  }
+
+  function handleSaveAttendance(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!presensiDate.trim() || !presensiActivity.trim()) {
       setPresensiError(
@@ -290,8 +451,16 @@ export function FieldOperationsHub({
       return;
     }
 
+    const slug = presensiActivity
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
     const record: AttendanceBackupRecord = {
-      id: `presensi-${Date.now()}`,
+      id:
+        editingAttendanceId ??
+        `presensi-${presensiDate.trim()}-${slug || Date.now()}`,
       dateIso: presensiDate.trim(),
       activity: presensiActivity.trim(),
       recordedBy: presensiRecorder.trim() || "Sekretaris",
@@ -301,33 +470,136 @@ export function FieldOperationsHub({
       })),
     };
 
-    addAttendanceBackup(record);
+    const wasEditing = Boolean(editingAttendanceId);
+    upsertAttendanceBackup(record);
+    setEditingAttendanceId(null);
     setPresensiActivity("");
     setPresensiError(null);
     onAnnounce(
-      `Backup presensi kegiatan "${record.activity}" pada ${record.dateIso} disimpan.`
+      wasEditing
+        ? `Sesi presensi "${record.activity}" diperbarui di 1 CSV master.`
+        : `Sesi presensi "${record.activity}" (${record.dateIso}) ditambahkan ke daftar 1 CSV.`
     );
   }
 
+  async function handleImportCsvFile(
+    event: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = parseAttendanceCsv(text);
+      const { added, updated } = mergeAttendanceBackups(rows);
+      setPresensiSyncState("idle");
+      setPresensiSyncNote(
+        `Gabung CSV berhasil: ${added} sesi baru ditambahkan, ${updated} sesi diperbarui tanpa menimpa data lama.`
+      );
+      onAnnounce(
+        `Berhasil menggabungkan CSV: ${added} ditambah, ${updated} diperbarui.`
+      );
+    } catch (err) {
+      setPresensiError(
+        err instanceof Error
+          ? err.message
+          : "File CSV presensi tidak valid atau gagal dibaca."
+      );
+    } finally {
+      if (csvUploadInputRef.current) {
+        csvUploadInputRef.current.value = "";
+      }
+    }
+  }
+
   function handleExportAttendanceCsv() {
-    const csv = toCsvString(
-      ["Tanggal", "Kegiatan", "Pencatat", ...TEAM_MEMBERS.map((m) => m.name)],
-      attendanceRecords.map((rec) => [
-        rec.dateIso,
-        rec.activity,
-        rec.recordedBy,
-        ...TEAM_MEMBERS.map((member) => {
-          const found = rec.entries.find((e) => e.memberId === member.id);
-          return found?.status ?? "-";
+    const csv = serializeAttendanceCsv(attendanceRecords);
+    downloadTextFile("presensi-kkn03.csv", csv, "text/csv;charset=utf-8");
+    onAnnounce(
+      "File tunggal presensi-kkn03.csv diunduh berisi seluruh sesi gabungan."
+    );
+  }
+
+  async function handleCopyMasterCsv() {
+    const csv = serializeAttendanceCsv(attendanceRecords);
+    try {
+      await navigator.clipboard.writeText(csv);
+      setPublishState("done");
+      setPublishMessage(
+        "Isi lengkap presensi-kkn03.csv disalin ke clipboard. Tempel ke GitHub editor untuk memperbarui semua perangkat."
+      );
+      onAnnounce("Isi CSV presensi disalin ke clipboard.");
+    } catch {
+      setPublishState("error");
+      setPublishMessage(
+        "Tidak dapat mengakses clipboard otomatis. Gunakan tombol Unduh 1 CSV Gabungan."
+      );
+    }
+  }
+
+  async function handlePublishToGitHubSingleCsv() {
+    const cleanToken = githubToken.trim();
+    if (!cleanToken) {
+      setPublishState("error");
+      setPublishMessage(
+        "Masukkan GitHub Personal Access Token (akses Contents repo) terlebih dahulu."
+      );
+      return;
+    }
+
+    setPublishState("publishing");
+    setPublishMessage(null);
+    const endpoint =
+      "https://api.github.com/repos/akmalseptain/webkknlegakgede/contents/public/presensi-kkn03.csv";
+    const headers = {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${cleanToken}`,
+      "Content-Type": "application/json",
+    };
+
+    try {
+      const getRes = await fetch(`${endpoint}?ref=main`, { headers });
+      if (!getRes.ok) {
+        throw new Error(`Gagal membaca SHA file di GitHub (HTTP ${getRes.status}).`);
+      }
+      const meta = (await getRes.json()) as { sha: string };
+
+      const csvContent = serializeAttendanceCsv(attendanceRecords);
+      const bytes = new TextEncoder().encode(csvContent);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      const encodedBase64 = btoa(binary);
+
+      const putRes = await fetch(endpoint, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          message: `chore: update presensi-kkn03.csv (${attendanceRecords.length} sesi)`,
+          content: encodedBase64,
+          sha: meta.sha,
+          branch: "main",
         }),
-      ])
-    );
-    downloadTextFile(
-      "backup-presensi-kkn03.csv",
-      csv,
-      "text/csv;charset=utf-8"
-    );
-    onAnnounce("Backup presensi diunduh dalam format CSV.");
+      });
+      if (!putRes.ok) {
+        throw new Error(
+          `Gagal memperbarui presensi-kkn03.csv (HTTP ${putRes.status}).`
+        );
+      }
+
+      setPublishState("done");
+      setPublishMessage(
+        "Berhasil memperbarui 1 file public/presensi-kkn03.csv di GitHub. Semua perangkat akan langsung menerima pembaruan ini."
+      );
+      onAnnounce("Presensi terbit ke seluruh perangkat via GitHub.");
+    } catch (err) {
+      setPublishState("error");
+      setPublishMessage(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menerbitkan pembaruan CSV ke GitHub."
+      );
+    }
   }
 
   // --- Module 3 handlers ---
@@ -927,7 +1199,7 @@ export function FieldOperationsHub({
           </div>
         )}
 
-        {/* TAB 3: BACKUP PRESENSI (MODULE 4) */}
+        {/* TAB 3: BACKUP PRESENSI (MODULE 4 · 1-CSV CROSS-DEVICE) */}
         {activeTab === "presensi" && (
           <div
             role="tabpanel"
@@ -935,29 +1207,103 @@ export function FieldOperationsHub({
             aria-labelledby="ops-tab-presensi"
             className={styles.opsPanelBody}
           >
+            <div className={styles.surfacePanel}>
+              <div className={styles.panelHeaderSplit}>
+                <div>
+                  <h3 className={styles.panelHeading}>
+                    1 File CSV Terpadu Lintas Perangkat (presensi-kkn03.csv)
+                  </h3>
+                  <p className={styles.panelLead}>
+                    {presensiSyncNote ??
+                      "Semua perubahan digabung dan diperbarui dalam 1 file presensi-kkn03.csv agar terlihat konsisten di tiap HP dan laptop."}
+                  </p>
+                </div>
+
+                <div className={styles.actionRowWrap}>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={handleManualMasterSync}
+                    disabled={presensiSyncState === "loading"}
+                  >
+                    <RefreshIcon />
+                    <span>
+                      {presensiSyncState === "loading"
+                        ? "Menyinkronkan..."
+                        : "Sinkron Lintas Perangkat"}
+                    </span>
+                  </button>
+
+                  <input
+                    ref={csvUploadInputRef}
+                    id="presensi-csv-merge-input"
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleImportCsvFile}
+                    className="sr-only"
+                  />
+                  <label
+                    htmlFor="presensi-csv-merge-input"
+                    className={styles.secondaryBtn}
+                  >
+                    Gabung dari File CSV
+                  </label>
+                </div>
+              </div>
+
+              {presensiSyncState === "error" && (
+                <div role="alert" className={styles.errorCard}>
+                  <p className={styles.errorTitle}>
+                    Sinkronisasi file master gagal
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={handleManualMasterSync}
+                  >
+                    Coba sinkron ulang
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div className={styles.opsTwoColGrid}>
               <div className={styles.surfacePanel}>
                 <div className={styles.panelHeaderSplit}>
                   <div>
                     <h3 className={styles.panelHeading}>
-                      Formulir Backup Presensi Harian
+                      {editingAttendanceId
+                        ? "Perbarui Sesi Presensi"
+                        : "Formulir Presensi Harian"}
                     </h3>
                     <p className={styles.panelLead}>
-                      Rekam kehadiran ke-11 anggota sebagai cadangan apabila
-                      pencatatan utama atau berkas Drive tertunda.
+                      {editingAttendanceId
+                        ? "Menyimpan akan memperbarui baris sesi yang dipilih di dalam 1 file CSV, bukan mengganti seluruh data."
+                        : "Catat kehadiran ke-11 anggota; jika tanggal & agenda sama, baris otomatis diperbarui."}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    onClick={handleMarkAllPresent}
-                  >
-                    Tandai Semua Hadir
-                  </button>
+                  <div className={styles.actionRowWrap}>
+                    {editingAttendanceId && (
+                      <button
+                        type="button"
+                        className={styles.secondaryBtn}
+                        onClick={handleCancelEditAttendance}
+                      >
+                        Batal Edit
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      onClick={handleMarkAllPresent}
+                    >
+                      Tandai Semua Hadir
+                    </button>
+                  </div>
                 </div>
 
                 <form
-                  onSubmit={handleAddAttendance}
+                  onSubmit={handleSaveAttendance}
                   className={styles.draftFormCompact}
                   noValidate
                 >
@@ -1054,7 +1400,9 @@ export function FieldOperationsHub({
 
                   <div className={styles.formActions}>
                     <button type="submit" className={styles.primaryBtn}>
-                      Simpan Backup Presensi
+                      {editingAttendanceId
+                        ? "Perbarui Baris Sesi Ini"
+                        : "Simpan Backup Presensi"}
                     </button>
                   </div>
                 </form>
@@ -1064,21 +1412,108 @@ export function FieldOperationsHub({
                 <div className={styles.panelHeaderSplit}>
                   <div>
                     <h3 className={styles.panelHeading}>
-                      Arsip Backup Presensi ({attendanceRecords.length} Sesi)
+                      Arsip Presensi Terpadu ({attendanceRecords.length} Sesi)
                     </h3>
                     <p className={styles.panelLead}>
-                      Unduh rekap CSV untuk dilampirkan pada logbook harian.
+                      Seluruh data dikumpulkan ke 1 file `presensi-kkn03.csv`
+                      yang dapat diperbarui langsung ke semua perangkat.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    disabled={attendanceRecords.length === 0}
-                    onClick={handleExportAttendanceCsv}
-                  >
-                    Unduh CSV Presensi
-                  </button>
+                  <div className={styles.actionRowWrap}>
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      disabled={attendanceRecords.length === 0}
+                      onClick={handleExportAttendanceCsv}
+                    >
+                      Unduh 1 CSV Gabungan
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.primaryBtn}
+                      aria-expanded={publishPanelOpen}
+                      onClick={() => setPublishPanelOpen((prev) => !prev)}
+                    >
+                      Terbitkan ke Semua Perangkat
+                    </button>
+                  </div>
                 </div>
+
+                {publishPanelOpen && (
+                  <div className={styles.draftForm}>
+                    <h4 className={styles.formSubHeading}>
+                      Update 1 File `public/presensi-kkn03.csv` untuk Semua Device
+                    </h4>
+                    <p className={styles.panelLead}>
+                      Salin isi CSV terbaru lalu perbarui file tunggal di GitHub
+                      (atau gunakan Token GitHub opsional agar otomatis memperbarui
+                      SHA file yang sama).
+                    </p>
+
+                    <div className={styles.actionRowWrap}>
+                      <button
+                        type="button"
+                        className={styles.secondaryBtn}
+                        onClick={handleCopyMasterCsv}
+                      >
+                        Salin Isi CSV Gabungan
+                      </button>
+                      <a
+                        href="https://github.com/akmalseptain/webkknlegakgede/edit/main/public/presensi-kkn03.csv"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.secondaryBtn}
+                      >
+                        <span>Edit 1 File CSV di GitHub</span>
+                        <ExternalArrowIcon />
+                      </a>
+                    </div>
+
+                    <div className={styles.fieldGroup}>
+                      <label
+                        htmlFor="gh-token-input"
+                        className={styles.fieldLabel}
+                      >
+                        GitHub Personal Access Token (Opsional, khusus update
+                        otomatis)
+                      </label>
+                      <input
+                        id="gh-token-input"
+                        type="password"
+                        value={githubToken}
+                        onChange={(e) => setGithubToken(e.target.value)}
+                        placeholder="ghp_... (hanya disimpan sementara di sesi browser)"
+                        className={styles.fieldInput}
+                      />
+                    </div>
+
+                    <div className={styles.formActions}>
+                      <button
+                        type="button"
+                        className={styles.primaryBtn}
+                        disabled={publishState === "publishing"}
+                        onClick={handlePublishToGitHubSingleCsv}
+                      >
+                        {publishState === "publishing"
+                          ? "Memperbarui presensi-kkn03.csv..."
+                          : "Simpan Update ke 1 File GitHub"}
+                      </button>
+                    </div>
+
+                    {publishMessage && (
+                      <p
+                        role={publishState === "error" ? "alert" : "status"}
+                        className={
+                          publishState === "error"
+                            ? styles.errorText
+                            : styles.quizFeedbackSuccess
+                        }
+                      >
+                        {publishMessage}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {attendanceRecords.length === 0 ? (
                   <div className={styles.emptyCard}>
@@ -1086,8 +1521,9 @@ export function FieldOperationsHub({
                       Belum ada arsip backup presensi
                     </h4>
                     <p className={styles.emptyDesc}>
-                      Catat kehadiran 11 anggota setelah rapat atau kegiatan
-                      lapangan selesai sebagai bukti backup presensi kelompok.
+                      Catat kehadiran 11 anggota di sebelah kiri atau klik Gabung
+                      dari File CSV untuk memuat data yang sudah ada tanpa
+                      menimpa catatan lain.
                     </p>
                   </div>
                 ) : (
@@ -1096,30 +1532,58 @@ export function FieldOperationsHub({
                       const hadirCount = rec.entries.filter(
                         (e) => e.status === "Hadir"
                       ).length;
-                      const izinCount = rec.entries.filter(
-                        (e) => e.status === "Izin"
-                      ).length;
-                      const absentCount = rec.entries.filter(
-                        (e) => e.status === "Berhalangan"
-                      ).length;
+                      const izinNames = rec.entries
+                        .filter((e) => e.status === "Izin")
+                        .map(
+                          (e) =>
+                            TEAM_MEMBERS.find((m) => m.id === e.memberId)?.name ??
+                            e.memberId
+                        );
+                      const absentNames = rec.entries
+                        .filter((e) => e.status === "Berhalangan")
+                        .map(
+                          (e) =>
+                            TEAM_MEMBERS.find((m) => m.id === e.memberId)?.name ??
+                            e.memberId
+                        );
 
                       return (
                         <article key={rec.id} className={styles.draftCard}>
                           <div className={styles.draftCardTop}>
                             <span className={styles.rwPill}>{rec.dateIso}</span>
-                            <button
-                              type="button"
-                              className={styles.deleteBtn}
-                              onClick={() => removeAttendanceBackup(rec.id)}
-                            >
-                              Hapus
-                            </button>
+                            <div className={styles.actionRowWrap}>
+                              <button
+                                type="button"
+                                className={styles.secondaryBtn}
+                                onClick={() => handleStartEditAttendance(rec)}
+                              >
+                                Edit / Perbarui
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.deleteBtn}
+                                onClick={() => removeAttendanceBackup(rec.id)}
+                              >
+                                Hapus
+                              </button>
+                            </div>
                           </div>
                           <h4 className={styles.draftTitle}>{rec.activity}</h4>
                           <p className={styles.draftMeta}>
                             Dicatat oleh {rec.recordedBy} · Hadir {hadirCount} ·
-                            Izin {izinCount} · Berhalangan {absentCount}
+                            Izin {izinNames.length} · Berhalangan{" "}
+                            {absentNames.length}
                           </p>
+                          {(izinNames.length > 0 || absentNames.length > 0) && (
+                            <p className={styles.wasteBodyText}>
+                              {izinNames.length > 0
+                                ? `Izin: ${izinNames.join(", ")}. `
+                                : ""}
+                              {absentNames.length > 0
+                                ? `Berhalangan: ${absentNames.join(", ")}.`
+                                : ""}
+                            </p>
+                          )}
                         </article>
                       );
                     })}

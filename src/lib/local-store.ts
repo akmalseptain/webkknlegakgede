@@ -1,4 +1,9 @@
-import type { DayOfWeek, RwCode, WasteCategoryId } from "@/data/kkn-data";
+import {
+  type DayOfWeek,
+  type RwCode,
+  TEAM_MEMBERS,
+  type WasteCategoryId,
+} from "@/data/kkn-data";
 
 export type ThemeMode = "light" | "dark";
 
@@ -51,6 +56,7 @@ export interface AttendanceBackupRecord {
   dateIso: string;
   activity: string;
   recordedBy: string;
+  updatedAtIso?: string;
   entries: AttendanceEntry[];
 }
 
@@ -196,7 +202,199 @@ const attendanceStore = createListStore<AttendanceBackupRecord>(ATTENDANCE_KEY);
 export const getAttendanceSnapshot = attendanceStore.getSnapshot;
 export const getAttendanceServerSnapshot = attendanceStore.getServerSnapshot;
 export const addAttendanceBackup = attendanceStore.addItem;
+export const updateAttendanceBackups = attendanceStore.updateList;
 export const removeAttendanceBackup = attendanceStore.removeItem;
+
+function normalizeSessionKey(dateIso: string, activity: string): string {
+  return `${dateIso.trim()}::${activity.trim().toLowerCase()}`;
+}
+
+export function upsertAttendanceBackup(record: AttendanceBackupRecord) {
+  const stamped: AttendanceBackupRecord = {
+    ...record,
+    updatedAtIso: new Date().toISOString(),
+  };
+  const key = normalizeSessionKey(stamped.dateIso, stamped.activity);
+  attendanceStore.updateList((current) => {
+    const idx = current.findIndex(
+      (item) =>
+        item.id === stamped.id ||
+        normalizeSessionKey(item.dateIso, item.activity) === key
+    );
+    const next = [...current];
+    if (idx >= 0) {
+      next[idx] = { ...stamped, id: current[idx].id };
+    } else {
+      next.unshift(stamped);
+    }
+    return next.sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+  });
+}
+
+export function mergeAttendanceBackups(incoming: AttendanceBackupRecord[]): {
+  added: number;
+  updated: number;
+} {
+  let added = 0;
+  let updated = 0;
+  attendanceStore.updateList((current) => {
+    const merged = [...current];
+    for (const row of incoming) {
+      const key = normalizeSessionKey(row.dateIso, row.activity);
+      const existingIdx = merged.findIndex(
+        (item) =>
+          item.id === row.id ||
+          normalizeSessionKey(item.dateIso, item.activity) === key
+      );
+      if (existingIdx >= 0) {
+        const existing = merged[existingIdx];
+        const changed =
+          existing.recordedBy !== row.recordedBy ||
+          JSON.stringify(existing.entries) !== JSON.stringify(row.entries);
+        if (changed) {
+          merged[existingIdx] = {
+            ...row,
+            id: existing.id,
+          };
+          updated += 1;
+        }
+      } else {
+        merged.push(row);
+        added += 1;
+      }
+    }
+    return merged.sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+  });
+  return { added, updated };
+}
+
+function splitCsvLines(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field.trim());
+      field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") {
+        i++;
+      }
+      row.push(field.trim());
+      if (row.some((cell) => cell !== "")) {
+        rows.push(row);
+      }
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some((cell) => cell !== "")) {
+    rows.push(row);
+  }
+  return rows;
+}
+
+function normalizeStatus(raw: string | undefined): AttendanceStatus {
+  const clean = (raw ?? "").trim().toLowerCase();
+  if (clean === "izin") return "Izin";
+  if (clean === "berhalangan" || clean === "sakit" || clean === "alpha") {
+    return "Berhalangan";
+  }
+  return "Hadir";
+}
+
+export function parseAttendanceCsv(csvText: string): AttendanceBackupRecord[] {
+  const rows = splitCsvLines(csvText.replace(/^\uFEFF/, ""));
+  if (rows.length === 0) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  const dateIdx = headers.indexOf("tanggal");
+  const activityIdx = headers.indexOf("kegiatan");
+  if (dateIdx < 0 || activityIdx < 0) {
+    throw new Error(
+      "Format CSV presensi tidak valid: kolom 'tanggal' dan 'kegiatan' wajib ada."
+    );
+  }
+  const idIdx = headers.indexOf("id");
+  const recorderIdx = headers.indexOf("pencatat");
+  const memberCols = TEAM_MEMBERS.map((member) => ({
+    memberId: member.id,
+    colIdx: headers.indexOf(member.name.toLowerCase()),
+  }));
+
+  const parsed: AttendanceBackupRecord[] = [];
+  for (let r = 1; r < rows.length; r++) {
+    const cells = rows[r];
+    const dateIso = cells[dateIdx] ?? "";
+    const activity = cells[activityIdx] ?? "";
+    if (!dateIso || !activity) continue;
+    const rawId = idIdx >= 0 ? cells[idIdx] : "";
+    const slug = activity
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const recordId = rawId || `presensi-${dateIso}-${slug || r}`;
+    const recordedBy =
+      (recorderIdx >= 0 ? cells[recorderIdx] : "") || "Sekretaris";
+
+    parsed.push({
+      id: recordId,
+      dateIso,
+      activity,
+      recordedBy,
+      entries: memberCols.map(({ memberId, colIdx }) => ({
+        memberId,
+        status: normalizeStatus(colIdx >= 0 ? cells[colIdx] : undefined),
+      })),
+    });
+  }
+  return parsed;
+}
+
+export function serializeAttendanceCsv(
+  records: AttendanceBackupRecord[]
+): string {
+  const sorted = [...records].sort((a, b) =>
+    b.dateIso.localeCompare(a.dateIso)
+  );
+  return `${toCsvString(
+    [
+      "id",
+      "tanggal",
+      "kegiatan",
+      "pencatat",
+      ...TEAM_MEMBERS.map((member) => member.name),
+    ],
+    sorted.map((rec) => [
+      rec.id,
+      rec.dateIso,
+      rec.activity,
+      rec.recordedBy,
+      ...TEAM_MEMBERS.map((member) => {
+        const found = rec.entries.find((e) => e.memberId === member.id);
+        return found?.status ?? "Hadir";
+      }),
+    ])
+  )}\n`;
+}
 
 const reportStore = createListStore<ReportMaterialItem>(REPORT_KEY);
 export const getReportsSnapshot = reportStore.getSnapshot;

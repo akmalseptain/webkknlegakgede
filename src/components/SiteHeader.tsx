@@ -15,7 +15,14 @@ import {
   subscribeStore,
   toggleThemeMode,
 } from "@/lib/local-store";
-import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from "./Icons";
+import {
+  CloseIcon,
+  MenuIcon,
+  MoonIcon,
+  PauseIcon,
+  PlayIcon,
+  SunIcon,
+} from "./Icons";
 import styles from "./KknPortal.module.css";
 
 const NAV_ITEMS = [
@@ -28,8 +35,12 @@ const NAV_ITEMS = [
 
 export function SiteHeader({
   onAnnounce,
+  motionPaused,
+  onToggleMotion,
 }: {
   onAnnounce: (message: string) => void;
+  motionPaused: boolean;
+  onToggleMotion: () => void;
 }) {
   const theme = useSyncExternalStore(
     subscribeStore,
@@ -101,6 +112,20 @@ export function SiteHeader({
           </nav>
 
           <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.headerIconBtn}
+              onClick={onToggleMotion}
+              aria-pressed={motionPaused}
+              aria-label={
+                motionPaused
+                  ? "Putar hujan piksel latar"
+                  : "Jeda hujan piksel latar"
+              }
+            >
+              {motionPaused ? <PlayIcon /> : <PauseIcon />}
+            </button>
+
             <button
               type="button"
               className={styles.themeButton}

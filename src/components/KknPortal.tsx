@@ -11,6 +11,7 @@ import { CourseScheduleSection } from "./CourseScheduleSection";
 import { DocumentationHub } from "./DocumentationHub";
 import { EditorialSpecsSection } from "./EditorialSpecsSection";
 import { FieldOperationsHub } from "./FieldOperationsHub";
+import { FullPagePixelRain } from "./FullPagePixelRain";
 import { HeroSection } from "./HeroSection";
 import styles from "./KknPortal.module.css";
 import { MemberModal } from "./MemberModal";
@@ -33,6 +34,7 @@ export function KknPortal({
     "Semua"
   );
   const [activeMember, setActiveMember] = useState<TeamMember | null>(null);
+  const [motionPaused, setMotionPaused] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   function handleInspectMemberById(memberId: string) {
@@ -47,18 +49,39 @@ export function KknPortal({
     target?.scrollIntoView();
   }
 
+  function handleToggleMotion() {
+    setMotionPaused((prev) => {
+      const next = !prev;
+      setLiveAnnouncement(
+        next
+          ? "Animasi hujan piksel dan logo UNIKOM dijeda."
+          : "Animasi hujan piksel dan logo UNIKOM diputar kembali."
+      );
+      return next;
+    });
+  }
+
   return (
     <div className={styles.shell}>
+      <FullPagePixelRain paused={motionPaused} />
+
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
 
-      <SiteHeader onAnnounce={setLiveAnnouncement} />
+      <SiteHeader
+        onAnnounce={setLiveAnnouncement}
+        motionPaused={motionPaused}
+        onToggleMotion={handleToggleMotion}
+      />
 
       <main id="main-content" tabIndex={-1} className={styles.main}>
-        <HeroSection />
+        <HeroSection
+          motionPaused={motionPaused}
+          onToggleMotion={handleToggleMotion}
+        />
 
-        <UnikomAsciiSection />
+        <UnikomAsciiSection motionPaused={motionPaused} />
 
         <WasteEducationSection onAnnounce={setLiveAnnouncement} />
 

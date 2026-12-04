@@ -1,24 +1,33 @@
+import { PauseIcon, PlayIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 import { PixelatedCanvas } from "./PixelatedCanvas";
 import { UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
-export function HeroSection() {
+interface HeroSectionProps {
+  motionPaused: boolean;
+  onToggleMotion: () => void;
+}
+
+export function HeroSection({
+  motionPaused,
+  onToggleMotion,
+}: HeroSectionProps) {
   return (
     <section className={styles.heroOuter} aria-labelledby="hero-heading">
       <div className={styles.heroCanvasStage}>
         <PixelatedCanvas
           variant="rain"
-          animationSpeed={0}
-          totalSize={9}
-          dotSize={4}
-          maxAlpha={0.36}
-          paused
+          animationSpeed={1.9}
+          totalSize={10}
+          dotSize={5}
+          maxAlpha={1}
+          paused={motionPaused}
           colors={[
             [0, 175, 0],
             [0, 225, 0],
             [140, 255, 140],
           ]}
-          opacities={[0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.9, 1, 1]}
+          opacities={[0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.96, 1, 1]}
         />
 
         {/* Targeted glow accent #1 (R-13) + high-contrast readability scrim */}
@@ -31,8 +40,9 @@ export function HeroSection() {
           <div className={styles.heroUnikomRow}>
             <UnikomAsciiEmblem
               size={72}
+              paused={motionPaused}
               decorative={false}
-              ariaLabel="Logo ASCII Universitas Komputer Indonesia (UNIKOM)"
+              ariaLabel="Logo ASCII animasi Universitas Komputer Indonesia (UNIKOM)"
             />
             <span className={styles.heroUnikomLabel}>
               Universitas Komputer Indonesia · KKN Kelompok 3
@@ -55,6 +65,15 @@ export function HeroSection() {
             <a href="#operasional" className={styles.heroOutlineBtn}>
               Panel Operasional KKN
             </a>
+            <button
+              type="button"
+              onClick={onToggleMotion}
+              aria-pressed={motionPaused}
+              className={styles.heroMotionBtn}
+            >
+              {motionPaused ? <PlayIcon /> : <PauseIcon />}
+              <span>{motionPaused ? "Putar piksel" : "Jeda piksel"}</span>
+            </button>
           </div>
         </div>
 
