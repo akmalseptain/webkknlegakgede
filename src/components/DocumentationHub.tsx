@@ -509,14 +509,26 @@ export function DocumentationHub({
             </div>
 
             {activePhoto.isVideo && activePhoto.previewUrl ? (
-              <iframe
-                src={activePhoto.previewUrl}
-                title={`Pemutar video ${activePhoto.title}`}
-                allow="autoplay; fullscreen"
-                allowFullScreen
-                className={styles.lightboxImage}
-                style={{ width: "100%", aspectRatio: "16 / 9", border: 0 }}
-              />
+              <div className={styles.videoWrap}>
+                <iframe
+                  src={activePhoto.previewUrl}
+                  title={`Pemutar video ${activePhoto.title}`}
+                  allow="autoplay; fullscreen; encrypted-media"
+                  allowFullScreen
+                  loading="eager"
+                  className={styles.videoFrame}
+                />
+                {activePhoto.driveUrl ? (
+                  <a
+                    href={activePhoto.driveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.textActionBtn}
+                  >
+                    Video tidak muncul? Putar di Google Drive
+                  </a>
+                ) : null}
+              </div>
             ) : (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URL previews require native img */}

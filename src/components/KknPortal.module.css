@@ -3126,3 +3126,18 @@
   font-weight: 500;
   color: var(--accent-green);
 }
+
+.videoWrap {
+  display: grid;
+  gap: 10px;
+}
+
+.videoFrame {
+  display: block;
+  width: 100%;
+  height: min(56vw, 60vh);
+  min-height: 220px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: #000;
+}
