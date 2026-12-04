@@ -3135,9 +3135,17 @@
 .videoFrame {
   display: block;
   width: 100%;
-  height: min(56vw, 60vh);
-  min-height: 220px;
+  height: min(72vh, 130vw);
+  min-height: 320px;
   border: 0;
   border-radius: var(--radius-sm);
   background-color: #000;
+}
+
+.videoWrap > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  cursor: pointer;
 }
