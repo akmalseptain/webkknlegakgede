@@ -379,6 +379,7 @@ export function DocumentationHub({
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URLs & external Drive thumbnails use img */}
                         <img
+                          referrerPolicy="no-referrer"
                           src={photo.src}
                           alt={`Dokumentasi ${photo.rw}: ${photo.title}`}
                           width={640}
@@ -473,6 +474,7 @@ export function DocumentationHub({
 
             {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URL previews require native img */}
             <img
+              referrerPolicy="no-referrer"
               src={activePhoto.src}
               alt={`Pratinjau penuh ${activePhoto.rw}: ${activePhoto.title}`}
               width={960}

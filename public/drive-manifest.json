@@ -4,7 +4,7 @@
     "name": "KEBUTUHAN KKN KEL 3",
     "url": "https://drive.google.com/drive/folders/1bnzdh30yhlO-GFkNokiRafDSInzsqFjL"
   },
-  "lastCheckedIso": "2026-12-04T10:02:00Z",
+  "lastCheckedIso": "2026-12-04T16:51:00Z",
   "folders": {
     "jadwalKelas": {
       "id": "1Zvxu7g97rHWDNPtM0hU35Moe90nRKAeG",
@@ -17,8 +17,36 @@
       "id": "1KKKq_G4Xd3jeMJHCQxQZwkQMyY43Xn4w",
       "name": "DOKUMENTASI",
       "url": "https://drive.google.com/drive/folders/1KKKq_G4Xd3jeMJHCQxQZwkQMyY43Xn4w",
-      "modifiedTime": "2026-12-01T07:07:37.583Z",
-      "items": []
+      "modifiedTime": "2026-12-04T08:24:31.578Z",
+      "items": [
+        {
+          "id": "1HrzBLvmTn9nzDWFNfdf2LzY6VE26UTfo",
+          "name": "Dipindai_20261204-1519-01.jpg",
+          "mimeType": "image/jpeg",
+          "modifiedTime": "2026-12-04T08:19:40.181Z",
+          "rw": "Semua RW",
+          "url": "https://drive.google.com/file/d/1HrzBLvmTn9nzDWFNfdf2LzY6VE26UTfo/view",
+          "thumbnailUrl": "https://drive.google.com/thumbnail?id=1HrzBLvmTn9nzDWFNfdf2LzY6VE26UTfo&sz=w1000"
+        },
+        {
+          "id": "164I1jr3jeW3RkNqP-meSHS3VjtRRC_bF",
+          "name": "Dipindai_20261204-1519-02.jpg",
+          "mimeType": "image/jpeg",
+          "modifiedTime": "2026-12-04T08:19:40.284Z",
+          "rw": "Semua RW",
+          "url": "https://drive.google.com/file/d/164I1jr3jeW3RkNqP-meSHS3VjtRRC_bF/view",
+          "thumbnailUrl": "https://drive.google.com/thumbnail?id=164I1jr3jeW3RkNqP-meSHS3VjtRRC_bF&sz=w1000"
+        },
+        {
+          "id": "1JnFEXHJUiaN8gOEdlX9qOhk9csiMQvbJ",
+          "name": "IMG_4245.MOV",
+          "mimeType": "video/quicktime",
+          "modifiedTime": "2026-12-04T08:24:31.578Z",
+          "rw": "Semua RW",
+          "url": "https://drive.google.com/file/d/1JnFEXHJUiaN8gOEdlX9qOhk9csiMQvbJ/view",
+          "thumbnailUrl": "https://drive.google.com/thumbnail?id=1JnFEXHJUiaN8gOEdlX9qOhk9csiMQvbJ&sz=w1000"
+        }
+      ]
     }
   }
 }
