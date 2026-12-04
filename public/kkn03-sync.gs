@@ -407,9 +407,8 @@ function updateModuleTabs_(ss, snapshot) {
 
 const MEDIA_FOLDER_ID = "1KKKq_G4Xd3jeMJHCQxQZwkQMyY43Xn4w";
 
-function listMedia_() {
-  const items = [];
-  const files = DriveApp.getFolderById(MEDIA_FOLDER_ID).getFiles();
+function collectMedia_(folder, items, depth) {
+  const files = folder.getFiles();
   while (files.hasNext()) {
     const f = files.next();
     const type = f.getMimeType();
@@ -425,6 +424,14 @@ function listMedia_() {
       thumbnailUrl: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1000",
     });
   }
+  if (depth >= 5) return;
+  const subs = folder.getFolders();
+  while (subs.hasNext()) collectMedia_(subs.next(), items, depth + 1);
+}
+
+function listMedia_() {
+  const items = [];
+  collectMedia_(DriveApp.getFolderById(MEDIA_FOLDER_ID), items, 0);
   items.sort(function (a, b) {
     return a.modifiedTime < b.modifiedTime ? 1 : -1;
   });

@@ -25,6 +25,8 @@ interface GalleryItem {
   rw: RwCode | "Semua RW";
   source: "drive" | "local";
   driveUrl?: string;
+  isVideo?: boolean;
+  previewUrl?: string;
 }
 
 type PhotoRwFilter = "Semua" | RwCode;
@@ -53,7 +55,7 @@ export function DocumentationHub({
   const [localPhotos, setLocalPhotos] = useState<GalleryItem[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [syncState, setSyncState] = useState<"idle" | "loading" | "error">(
-    "idle"
+    "idle",
   );
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -76,22 +78,22 @@ export function DocumentationHub({
       rw: item.rw ?? "Semua RW",
       source: "drive",
       driveUrl: item.url,
+      isVideo: item.mimeType?.startsWith("video/") ?? false,
+      previewUrl: `https://drive.google.com/file/d/${item.id}/preview`,
     }));
 
   const combinedItems = [...driveGalleryItems, ...localPhotos];
 
   const visiblePhotos = combinedItems.filter(
     (photo) =>
-      rwFilter === "Semua" ||
-      photo.rw === "Semua RW" ||
-      photo.rw === rwFilter
+      rwFilter === "Semua" || photo.rw === "Semua RW" || photo.rw === rwFilter,
   );
 
   useEffect(() => {
     if (lightboxIndex === null || !lightboxRef.current) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const release = trapModalFocus(lightboxRef.current, () =>
-      setLightboxIndex(null)
+      setLightboxIndex(null),
     );
     return () => {
       release();
@@ -136,12 +138,12 @@ export function DocumentationHub({
       onManifestUpdate(nextManifest);
       setSyncState("idle");
       onAnnounce(
-        `Manifest folder DOKUMENTASI diperbarui: ${nextManifest.folders.dokumentasi.items.length} media ditemukan.`
+        `Manifest folder DOKUMENTASI diperbarui: ${nextManifest.folders.dokumentasi.items.length} media ditemukan.`,
       );
     } catch {
       setSyncState("error");
       setSyncError(
-        "Gagal memeriksa manifest folder DOKUMENTASI. Periksa koneksi jaringan lalu coba lagi."
+        "Gagal memeriksa manifest folder DOKUMENTASI. Periksa koneksi jaringan lalu coba lagi.",
       );
       onAnnounce("Gagal memeriksa status folder DOKUMENTASI.");
     }
@@ -154,7 +156,7 @@ export function DocumentationHub({
     const invalidFile = files.find((file) => !file.type.startsWith("image/"));
     if (invalidFile) {
       setUploadError(
-        `Berkas "${invalidFile.name}" bukan gambar. Pilih berkas JPG, PNG, atau WebP.`
+        `Berkas "${invalidFile.name}" bukan gambar. Pilih berkas JPG, PNG, atau WebP.`,
       );
       event.target.value = "";
       return;
@@ -317,9 +319,7 @@ export function DocumentationHub({
               aria-live="polite"
               style={{ marginBottom: "18px" }}
             >
-              <p className={styles.stateTitle}>
-                Memeriksa folder DOKUMENTASI
-              </p>
+              <p className={styles.stateTitle}>Memeriksa folder DOKUMENTASI</p>
               <p className={styles.stateDesc}>
                 Membaca daftar foto dan berkas arsip terbaru dari Google Drive
                 Kelompok 3.
@@ -371,9 +371,9 @@ export function DocumentationHub({
               <p className={styles.stateDesc}>
                 Saat ini folder Google Drive DOKUMENTASI (pemeriksaan terakhir{" "}
                 {manifest.lastCheckedIso.slice(0, 10)}) berisi 0 berkas media.
-                Reza (PDD) atau anggota tiap RW dapat mengunggah foto langsung ke
-                Drive atau mencoba tata letak galeri lewat tombol pratinjau foto
-                lokal di atas.
+                Reza (PDD) atau anggota tiap RW dapat mengunggah foto langsung
+                ke Drive atau mencoba tata letak galeri lewat tombol pratinjau
+                foto lokal di atas.
               </p>
               <div className={styles.stateActions}>
                 <a
@@ -409,6 +409,19 @@ export function DocumentationHub({
                           height={480}
                           className={styles.photoImage}
                         />
+                        {photo.isVideo && (
+                          <span
+                            className={styles.draftBadge}
+                            aria-hidden="true"
+                            style={{
+                              position: "absolute",
+                              left: 10,
+                              bottom: 10,
+                            }}
+                          >
+                            ▶ Video
+                          </span>
+                        )}
                       </button>
                     ) : null}
                     <div className={styles.photoBody}>
@@ -495,15 +508,28 @@ export function DocumentationHub({
               </button>
             </div>
 
-            {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URL previews require native img */}
-            <img
-              referrerPolicy="no-referrer"
-              src={activePhoto.src}
-              alt={`Pratinjau penuh ${activePhoto.rw}: ${activePhoto.title}`}
-              width={960}
-              height={720}
-              className={styles.lightboxImage}
-            />
+            {activePhoto.isVideo && activePhoto.previewUrl ? (
+              <iframe
+                src={activePhoto.previewUrl}
+                title={`Pemutar video ${activePhoto.title}`}
+                allow="autoplay; fullscreen"
+                allowFullScreen
+                className={styles.lightboxImage}
+                style={{ width: "100%", aspectRatio: "16 / 9", border: 0 }}
+              />
+            ) : (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- Browser blob URL previews require native img */}
+                <img
+                  referrerPolicy="no-referrer"
+                  src={activePhoto.src}
+                  alt={`Pratinjau penuh ${activePhoto.rw}: ${activePhoto.title}`}
+                  width={960}
+                  height={720}
+                  className={styles.lightboxImage}
+                />
+              </>
+            )}
 
             <div className={styles.lightboxControls}>
               <button
@@ -513,7 +539,7 @@ export function DocumentationHub({
                 onClick={() =>
                   setLightboxIndex(
                     (lightboxIndex - 1 + visiblePhotos.length) %
-                      visiblePhotos.length
+                      visiblePhotos.length,
                   )
                 }
               >
