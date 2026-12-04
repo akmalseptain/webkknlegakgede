@@ -10,19 +10,21 @@ interface PixelatedCanvasProps {
   totalSize?: number;
   dotSize?: number;
   animationSpeed?: number;
+  maxAlpha?: number;
+  variant?: "matrix" | "rain";
   paused?: boolean;
   active?: boolean;
   className?: string;
 }
 
 const DEFAULT_COLORS: RgbColor[] = [
-  [12, 84, 58],
-  [18, 130, 88],
-  [52, 211, 153],
+  [0, 160, 0],
+  [0, 210, 0],
+  [100, 255, 100],
 ];
 
 const DEFAULT_OPACITIES = [
-  0.14, 0.2, 0.28, 0.36, 0.44, 0.54, 0.64, 0.76, 0.88, 1.0,
+  0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.0,
 ];
 
 function subscribeReducedMotion(callback: () => void): () => void {
@@ -63,9 +65,11 @@ function normalizeColorPalette(colors: RgbColor[]): RgbColor[] {
 export function PixelatedCanvas({
   colors = DEFAULT_COLORS,
   opacities = DEFAULT_OPACITIES,
-  totalSize = 6,
-  dotSize = 3,
-  animationSpeed = 1.4,
+  totalSize = 8,
+  dotSize = 4,
+  animationSpeed = 1.6,
+  maxAlpha = 1.0,
+  variant = "matrix",
   paused = false,
   active = true,
   className = "",
@@ -88,19 +92,15 @@ export function PixelatedCanvas({
     const normalizedOpacities =
       opacities.length >= 10
         ? opacities.slice(0, 10)
-        : [
-            ...opacities,
-            ...DEFAULT_OPACITIES.slice(opacities.length),
-          ];
+        : [...opacities, ...DEFAULT_OPACITIES.slice(opacities.length)];
 
     let rafId = 0;
     let isVisible = true;
-    let startTime = performance.now();
-    let frozenTime = 3.2;
+    const startTime = performance.now();
+    let frozenTime = 4.2;
     let width = 0;
     let height = 0;
 
-    // Try WebGL2 shader path matching pixelated-background-animated DotMatrix algorithm
     const gl = canvas.getContext("webgl2", {
       alpha: true,
       antialias: false,
@@ -138,6 +138,8 @@ export function PixelatedCanvas({
         uniform float u_dot_size;
         uniform vec2 u_resolution;
         uniform float u_speed;
+        uniform float u_max_alpha;
+        uniform float u_is_rain;
         out vec4 fragColor;
 
         float random(vec2 xy) {
@@ -156,16 +158,56 @@ export function PixelatedCanvas({
           float show_offset = random(st2);
           float rand = random(st2 * floor((u_time / frequency) + show_offset + frequency) + 1.0);
           int opIdx = clamp(int(rand * 10.0), 0, 9);
-          opacity *= u_opacities[opIdx];
+          float baseOp = u_opacities[opIdx];
+
           opacity *= 1.0 - step(u_dot_size / u_total_size, fract(st.x / u_total_size));
           opacity *= 1.0 - step(u_dot_size / u_total_size, fract(st.y / u_total_size));
 
           int colorIdx = clamp(int(show_offset * 6.0), 0, 5);
           vec3 color = u_colors[colorIdx];
 
-          float intro_offset = distance(u_resolution / 2.0 / u_total_size, st2) * 0.01 + (show_offset * 0.15);
-          opacity *= step(intro_offset, u_time * u_speed);
-          opacity *= clamp((1.0 - step(intro_offset + 0.1, u_time * u_speed)) * 1.25, 1.0, 1.25);
+          if (u_is_rain > 0.5) {
+            float colHash = random(vec2(st2.x, 7.13));
+            float colHash2 = random(vec2(st2.x, 19.41));
+            float fallSpeed = 7.5 + colHash * 12.5;
+            float streakLen = 7.0 + colHash2 * 13.0;
+            float rowsCount = ceil(u_resolution.y / u_total_size);
+            float cycleRows = max(rowsCount + streakLen + 10.0, 52.0);
+            float dropHead = mod((u_time * u_speed * fallSpeed) + (colHash * 160.0), cycleRows);
+            float dist = mod(dropHead - st2.y + cycleRows, cycleRows);
+
+            float trail = 0.0;
+            if (dist < streakLen) {
+              trail = pow(1.0 - (dist / streakLen), 1.65);
+            }
+            float headFlash = dist < 1.25 ? 1.0 : 0.0;
+
+            // Second staggered raindrop wave in each column for denser natural rain
+            float fallSpeed2 = 6.0 + colHash2 * 9.0;
+            float dropHead2 = mod((u_time * u_speed * fallSpeed2) + (colHash2 * 220.0) + (cycleRows * 0.5), cycleRows);
+            float dist2 = mod(dropHead2 - st2.y + cycleRows, cycleRows);
+            float trail2 = 0.0;
+            if (dist2 < (streakLen * 0.8)) {
+              trail2 = pow(1.0 - (dist2 / (streakLen * 0.8)), 1.75) * 0.78;
+            }
+            float headFlash2 = dist2 < 1.15 ? 0.85 : 0.0;
+
+            float combinedTrail = clamp(max(trail, trail2), 0.0, 1.0);
+            float combinedHead = clamp(max(headFlash, headFlash2), 0.0, 1.0);
+            float mist = baseOp * 0.14;
+            float dropAlpha = combinedTrail * (0.45 + 0.55 * baseOp) + combinedHead * 0.35;
+
+            opacity *= clamp(mist + dropAlpha, 0.0, 1.0) * u_max_alpha;
+            color = mix(u_colors[0], u_colors[4], combinedTrail);
+            if (combinedHead > 0.5) {
+              color = u_colors[5];
+            }
+          } else {
+            opacity *= baseOp * u_max_alpha;
+            float intro_offset = distance(u_resolution / 2.0 / u_total_size, st2) * 0.01 + (show_offset * 0.15);
+            opacity *= step(intro_offset, u_time * u_speed);
+            opacity *= clamp((1.0 - step(intro_offset + 0.1, u_time * u_speed)) * 1.25, 1.0, 1.25);
+          }
 
           fragColor = vec4(color, opacity);
           fragColor.rgb *= fragColor.a;
@@ -213,6 +255,8 @@ export function PixelatedCanvas({
             uTotalLoc = gl.getUniformLocation(program, "u_total_size");
             uDotLoc = gl.getUniformLocation(program, "u_dot_size");
             const uSpeedLoc = gl.getUniformLocation(program, "u_speed");
+            const uMaxAlphaLoc = gl.getUniformLocation(program, "u_max_alpha");
+            const uIsRainLoc = gl.getUniformLocation(program, "u_is_rain");
 
             const flatColors = new Float32Array(
               palette.flatMap(([r, g, b]) => [r / 255, g / 255, b / 255])
@@ -223,6 +267,8 @@ export function PixelatedCanvas({
             gl.uniform1f(uTotalLoc, totalSize * initDpr);
             gl.uniform1f(uDotLoc, dotSize * initDpr);
             gl.uniform1f(uSpeedLoc, animationSpeed);
+            gl.uniform1f(uMaxAlphaLoc, maxAlpha);
+            gl.uniform1f(uIsRainLoc, variant === "rain" ? 1.0 : 0.0);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           } else {
@@ -280,20 +326,42 @@ export function PixelatedCanvas({
       const cy = rows / 2;
       const freq = 5.0;
 
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const showOffset = hashCell(x, y);
-          const dist = Math.hypot(cx - x, cy - y);
-          const introOffset = dist * 0.012 + showOffset * 0.16;
-          if (timeSec * animationSpeed < introOffset) continue;
+      for (let x = 0; x < cols; x++) {
+        const colHash = hashCell(x, 7.13);
+        const colHash2 = hashCell(x, 19.41);
+        const fallSpeed = 7.5 + colHash * 12.5;
+        const streakLen = 7.0 + colHash2 * 13.0;
+        const cycleRows = Math.max(rows + streakLen + 10, 52);
+        const dropHead =
+          (timeSec * animationSpeed * fallSpeed + colHash * 160) % cycleRows;
 
+        for (let y = 0; y < rows; y++) {
+          const showOffset = hashCell(x, y);
           const tick = Math.floor(timeSec / freq + showOffset + freq);
           const rand = hashCell(x * tick + 1, y * tick + 1);
           const opIdx = Math.min(9, Math.max(0, Math.floor(rand * 10)));
-          const alpha = normalizedOpacities[opIdx];
-          const colorIdx = Math.min(5, Math.max(0, Math.floor(showOffset * 6)));
-          const [r, g, b] = palette[colorIdx];
+          const baseOp = normalizedOpacities[opIdx];
+          let alpha = baseOp * maxAlpha;
+          let colorIdx = Math.min(5, Math.max(0, Math.floor(showOffset * 6)));
 
+          if (variant === "rain") {
+            const dist = (dropHead - y + cycleRows) % cycleRows;
+            const trail =
+              dist < streakLen ? Math.pow(1 - dist / streakLen, 1.65) : 0;
+            const headFlash = dist < 1.25 ? 1 : 0;
+            alpha =
+              Math.min(
+                1,
+                baseOp * 0.14 + trail * (0.45 + 0.55 * baseOp) + headFlash * 0.35
+              ) * maxAlpha;
+            colorIdx = headFlash > 0.5 ? 5 : trail > 0.55 ? 4 : 1;
+          } else {
+            const dist = Math.hypot(cx - x, cy - y);
+            const introOffset = dist * 0.01 + showOffset * 0.15;
+            if (timeSec * animationSpeed < introOffset) continue;
+          }
+
+          const [r, g, b] = palette[colorIdx];
           ctx2d.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
           ctx2d.fillRect(x * step, y * step, size, size);
         }
@@ -315,7 +383,6 @@ export function PixelatedCanvas({
     if (reducedMotion || paused) {
       drawFrame(frozenTime);
     } else {
-      startTime = performance.now();
       let lastDraw = 0;
       const renderLoop = (now: number) => {
         if (!isVisible) return;
@@ -327,7 +394,7 @@ export function PixelatedCanvas({
         }
         rafId = window.requestAnimationFrame(renderLoop);
       };
-      drawFrame(0.35);
+      drawFrame(0.6);
       rafId = window.requestAnimationFrame(renderLoop);
     }
 
@@ -375,7 +442,18 @@ export function PixelatedCanvas({
         if (program) gl.deleteProgram(program);
       }
     };
-  }, [colors, opacities, totalSize, dotSize, animationSpeed, paused, active, reducedMotion]);
+  }, [
+    colors,
+    opacities,
+    totalSize,
+    dotSize,
+    animationSpeed,
+    maxAlpha,
+    variant,
+    paused,
+    active,
+    reducedMotion,
+  ]);
 
   return (
     <canvas

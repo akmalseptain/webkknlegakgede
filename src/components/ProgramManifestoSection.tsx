@@ -133,11 +133,13 @@ function CanvasRevealCard({
         aria-hidden="true"
       >
         <PixelatedCanvas
+          variant="rain"
           active={active}
           paused={motionPaused}
-          animationSpeed={3.2}
+          animationSpeed={1.75}
           totalSize={7}
           dotSize={3}
+          maxAlpha={1}
           colors={pixelColors}
           opacities={[0.28, 0.38, 0.48, 0.58, 0.68, 0.78, 0.86, 0.92, 1, 1]}
         />

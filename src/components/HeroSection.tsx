@@ -16,9 +16,11 @@ export function HeroSection({
     <section className={styles.heroOuter} aria-labelledby="hero-heading">
       <div className={styles.heroCanvasStage}>
         <PixelatedCanvas
-          animationSpeed={2.8}
+          variant="rain"
+          animationSpeed={1.55}
           totalSize={8}
           dotSize={4}
+          maxAlpha={1}
           paused={motionPaused}
           colors={[
             [0, 180, 0],

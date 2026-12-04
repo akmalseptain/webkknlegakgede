@@ -9,6 +9,7 @@ import {
 } from "@/data/kkn-data";
 import { DocumentationHub } from "./DocumentationHub";
 import { EditorialSpecsSection } from "./EditorialSpecsSection";
+import { FullPagePixelRain } from "./FullPagePixelRain";
 import { HeroSection } from "./HeroSection";
 import styles from "./KknPortal.module.css";
 import { MemberModal } from "./MemberModal";
@@ -50,8 +51,8 @@ export function KknPortal({
       const next = !prev;
       setLiveAnnouncement(
         next
-          ? "Animasi latar piksel dijeda."
-          : "Animasi latar piksel diputar kembali."
+          ? "Animasi hujan piksel dijeda."
+          : "Animasi hujan piksel diputar kembali."
       );
       return next;
     });
@@ -59,11 +60,17 @@ export function KknPortal({
 
   return (
     <div className={styles.shell}>
+      <FullPagePixelRain paused={motionPaused} />
+
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
 
-      <SiteHeader onAnnounce={setLiveAnnouncement} />
+      <SiteHeader
+        onAnnounce={setLiveAnnouncement}
+        motionPaused={motionPaused}
+        onToggleMotion={handleToggleMotion}
+      />
 
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <HeroSection
