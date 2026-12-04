@@ -33,7 +33,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
   if (!member) return null;
 
   const isLeader = member.id === "revan" || member.id === "abdul";
-  const isPdd = member.id === "reza";
+  const isPdd = member.id === "akmal";
   const isSekretaris = member.primaryRole === "Sekretaris";
   const folderTarget = isPdd
     ? DRIVE_FOLDERS.dokumentasi

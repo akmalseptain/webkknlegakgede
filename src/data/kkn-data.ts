@@ -1,4 +1,4 @@
-export type RoleCategory = "inti" | "rw" | "administrasi" | "media-humas";
+export type RoleCategory = "inti" | "rw" | "administrasi" | "media-humas" | "anggota";
 
 export type RwCode = "RW 08" | "RW 09" | "RW 10" | "RW 11";
 
@@ -124,7 +124,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     coordinationWith: [
       "Refan (Ketua)",
       "Najwa & Ken (Bendahara)",
-      "Ibrahim & Ikram (Humas)",
+      "Ikram (Humas)",
     ],
   },
   {
@@ -133,14 +133,15 @@ export const TEAM_MEMBERS: TeamMember[] = [
     initials: "AK",
     instagram: "akmalseptain",
     primaryRole: "Penanggung Jawab RW 08",
+    secondaryRole: "PDD (Publikasi, Dekorasi, dan Dokumentasi)",
     rwCoverage: "RW 08",
-    categories: ["rw"],
+    categories: ["rw", "media-humas"],
     summary:
-      "Mengelola komunikasi jadwal kelas, pendataan kebutuhan belajar warga, dan pelaksanaan program di wilayah RW 08.",
+      "Mengelola komunikasi jadwal kelas dan pelaksanaan program di wilayah RW 08, serta mengarsipkan foto, video, dan folder DOKUMENTASI di Drive sebagai PDD.",
     coordinationWith: [
       "Refan (Ketua)",
-      "Ibrahim & Ikram (Humas)",
-      "Reza (PDD)",
+      "Ikram (Humas)",
+      "PJ RW 08 sampai RW 11",
     ],
   },
   {
@@ -156,7 +157,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     coordinationWith: [
       "Abdul (Wakil Ketua)",
       "Putri & Khansa (Sekretaris)",
-      "Reza (PDD)",
+      "Akmal (PDD)",
     ],
   },
   {
@@ -224,26 +225,22 @@ export const TEAM_MEMBERS: TeamMember[] = [
     name: "Reza",
     initials: "RZ",
     instagram: "rabbitsunda",
-    primaryRole: "PDD (Publikasi, Dekorasi, dan Dokumentasi)",
-    categories: ["media-humas"],
+    primaryRole: "Anggota",
+    categories: ["anggota"],
     summary:
-      "Bertanggung jawab atas pengarsipan foto, video kegiatan kelas, materi publikasi, dan pengelolaan folder DOKUMENTASI di Drive.",
-    coordinationWith: ["Ibrahim & Ikram (Humas)", "PJ RW 08 sampai RW 11"],
+      "Anggota Kelompok 3 yang mendukung pelaksanaan kelas dan kegiatan lapangan di seluruh RW.",
+    coordinationWith: ["Akmal (PDD)", "PJ RW 08 sampai RW 11"],
   },
   {
     id: "ibrahim",
     name: "Ibrahim",
     initials: "IB",
     instagram: "m_ibrahim_yusuf",
-    primaryRole: "Humas (Hubungan Masyarakat)",
-    categories: ["media-humas"],
+    primaryRole: "Anggota",
+    categories: ["anggota"],
     summary:
-      "Menjembatani komunikasi eksternal dengan pengurus RW, tokoh warga, serta pihak Kelurahan Lebakgede.",
-    coordinationWith: [
-      "Ikram (Rekan Humas)",
-      "PJ RW 08 sampai RW 11",
-      "Reza (PDD)",
-    ],
+      "Anggota Kelompok 3 yang mendukung pelaksanaan kelas dan kegiatan lapangan di seluruh RW.",
+    coordinationWith: ["Ikram (Humas)", "PJ RW 08 sampai RW 11"],
   },
   {
     id: "ikram",
@@ -255,7 +252,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     summary:
       "Menyiapkan koordinasi perizinan ruang belajar dan menyebarkan informasi agenda kelompok kepada warga sekitar.",
     coordinationWith: [
-      "Ibrahim (Rekan Humas)",
+      "Akmal (PDD)",
       "Putri & Khansa (Sekretaris)",
       "PJ RW 08 sampai RW 11",
     ],
@@ -274,9 +271,9 @@ export const RW_ZONES: RwZone[] = [
       "Koordinasi wilayah RW 08 ditangani langsung oleh Akmal bersama tim Humas untuk penjadwalan kelas warga dan pendataan kebutuhan belajar.",
     supportRoles: [
       { label: "Penanggung Jawab", members: "Akmal" },
-      { label: "Komunikasi Warga", members: "Ibrahim & Ikram (Humas)" },
+      { label: "Komunikasi Warga", members: "Ikram (Humas)" },
       { label: "Jadwal & Surat", members: "Putri & Khansa (Sekretaris)" },
-      { label: "Dokumentasi", members: "Reza (PDD)" },
+      { label: "Dokumentasi", members: "Akmal (PDD)" },
     ],
   },
   {
@@ -291,7 +288,7 @@ export const RW_ZONES: RwZone[] = [
       "RW 09 dikoordinasikan oleh Refan yang juga menjabat sebagai Ketua Kelompok 3, menjaga keselarasan jadwal kelas dan agenda lintas wilayah.",
     supportRoles: [
       { label: "Penanggung Jawab", members: "Refan (Ketua Kelompok)" },
-      { label: "Komunikasi Warga", members: "Ibrahim & Ikram (Humas)" },
+      { label: "Komunikasi Warga", members: "Ikram (Humas)" },
       { label: "Jadwal & Surat", members: "Putri & Khansa (Sekretaris)" },
       { label: "Anggaran", members: "Najwa & Ken (Bendahara)" },
     ],
@@ -308,9 +305,9 @@ export const RW_ZONES: RwZone[] = [
       "RW 10 berada di bawah koordinasi Abdul selaku Wakil Ketua, menghubungkan kebutuhan belajar lapangan RW 10 ke pengurus inti.",
     supportRoles: [
       { label: "Penanggung Jawab", members: "Abdul (Wakil Ketua)" },
-      { label: "Komunikasi Warga", members: "Ibrahim & Ikram (Humas)" },
+      { label: "Komunikasi Warga", members: "Ikram (Humas)" },
       { label: "Anggaran", members: "Najwa & Ken (Bendahara)" },
-      { label: "Dokumentasi", members: "Reza (PDD)" },
+      { label: "Dokumentasi", members: "Akmal (PDD)" },
     ],
   },
   {
@@ -324,9 +321,9 @@ export const RW_ZONES: RwZone[] = [
       "Koordinasi wilayah RW 11 dipimpin oleh Gio dengan dukungan Sekretaris untuk penyusunan agenda kelas dan PDD untuk arsip kegiatan.",
     supportRoles: [
       { label: "Penanggung Jawab", members: "Gio" },
-      { label: "Komunikasi Warga", members: "Ibrahim & Ikram (Humas)" },
+      { label: "Komunikasi Warga", members: "Ikram (Humas)" },
       { label: "Jadwal & Surat", members: "Putri & Khansa (Sekretaris)" },
-      { label: "Dokumentasi", members: "Reza (PDD)" },
+      { label: "Dokumentasi", members: "Akmal (PDD)" },
     ],
   },
 ];

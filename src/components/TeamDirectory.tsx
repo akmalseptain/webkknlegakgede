@@ -23,6 +23,7 @@ const FILTERS: { value: FilterValue; label: string }[] = [
   { value: "rw", label: "Penanggung Jawab RW" },
   { value: "administrasi", label: "Sekretaris & Bendahara" },
   { value: "media-humas", label: "PDD & Humas" },
+  { value: "anggota", label: "Anggota" },
 ];
 
 interface TeamDirectoryProps {

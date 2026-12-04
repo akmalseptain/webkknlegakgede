@@ -210,7 +210,7 @@ export function DocumentationHub({
               Galeri Kegiatan Lapangan
             </h2>
             <p className={styles.sectionSubtitle}>
-              Dikelola oleh Reza (PDD). Foto yang diunggah ke folder Google
+              Dikelola oleh Akmal (PDD). Foto yang diunggah ke folder Google
               Drive DOKUMENTASI atau diuji lewat pratinjau lokal tampil di sini.
             </p>
           </div>
@@ -371,7 +371,7 @@ export function DocumentationHub({
               <p className={styles.stateDesc}>
                 Saat ini folder Google Drive DOKUMENTASI (pemeriksaan terakhir{" "}
                 {manifest.lastCheckedIso.slice(0, 10)}) berisi 0 berkas media.
-                Reza (PDD) atau anggota tiap RW dapat mengunggah foto langsung
+                Akmal (PDD) atau anggota tiap RW dapat mengunggah foto langsung
                 ke Drive atau mencoba tata letak galeri lewat tombol pratinjau
                 foto lokal di atas.
               </p>
