@@ -109,7 +109,7 @@ export function KknPortal({
         <EditorialSpecsSection manifest={manifest} />
       </main>
 
-      <SiteFooter />
+      <SiteFooter motionPaused={motionPaused} />
 
       <MemberModal
         member={activeMember}

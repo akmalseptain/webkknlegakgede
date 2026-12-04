@@ -14,13 +14,14 @@ interface PixelatedCanvasProps {
   variant?: "matrix" | "rain";
   paused?: boolean;
   active?: boolean;
+  skipIntersectionPause?: boolean;
   className?: string;
 }
 
 const DEFAULT_COLORS: RgbColor[] = [
-  [0, 160, 0],
-  [0, 210, 0],
-  [100, 255, 100],
+  [0, 175, 0],
+  [0, 220, 0],
+  [120, 255, 120],
 ];
 
 const DEFAULT_OPACITIES = [
@@ -45,12 +46,18 @@ function getReducedMotionServerSnapshot(): boolean {
   return false;
 }
 
-function fract(x: number): number {
-  return x - Math.floor(x);
-}
-
-function hashCell(x: number, y: number): number {
-  return fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453123);
+function hash12(x: number, y: number): number {
+  let px = (x * 0.1031) % 1;
+  let py = (y * 0.1031) % 1;
+  let pz = (x * 0.1031) % 1;
+  if (px < 0) px += 1;
+  if (py < 0) py += 1;
+  if (pz < 0) pz += 1;
+  const d = px * (py + 33.33) + py * (pz + 33.33) + pz * (px + 33.33);
+  px += d;
+  py += d;
+  pz += d;
+  return (((px + py) * pz) % 1 + 1) % 1;
 }
 
 function normalizeColorPalette(colors: RgbColor[]): RgbColor[] {
@@ -72,6 +79,7 @@ export function PixelatedCanvas({
   variant = "matrix",
   paused = false,
   active = true,
+  skipIntersectionPause = false,
   className = "",
 }: PixelatedCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -117,7 +125,7 @@ export function PixelatedCanvas({
 
     if (gl) {
       const vertexSrc = `#version 300 es
-        precision mediump float;
+        precision highp float;
         in vec2 a_position;
         uniform vec2 u_resolution;
         out vec2 fragCoord;
@@ -129,7 +137,11 @@ export function PixelatedCanvas({
       `;
 
       const fragmentSrc = `#version 300 es
+        #ifdef GL_FRAGMENT_PRECISION_HIGH
+        precision highp float;
+        #else
         precision mediump float;
+        #endif
         in vec2 fragCoord;
         uniform float u_time;
         uniform float u_opacities[10];
@@ -142,8 +154,11 @@ export function PixelatedCanvas({
         uniform float u_is_rain;
         out vec4 fragColor;
 
-        float random(vec2 xy) {
-          return fract(sin(dot(xy, vec2(127.1, 311.7))) * 43758.5453123);
+        // Safe overflow-free hash (works identically across desktop & mobile GPUs)
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
         }
 
         void main() {
@@ -154,9 +169,9 @@ export function PixelatedCanvas({
           float opacity = step(0.0, st.x) * step(0.0, st.y);
           vec2 st2 = vec2(floor(st.x / u_total_size), floor(st.y / u_total_size));
 
-          float frequency = 5.0;
-          float show_offset = random(st2);
-          float rand = random(st2 * floor((u_time / frequency) + show_offset + frequency) + 1.0);
+          float frequency = 4.0;
+          float show_offset = hash12(st2);
+          float rand = hash12(st2 + floor((u_time / frequency) + show_offset * 3.0));
           int opIdx = clamp(int(rand * 10.0), 0, 9);
           float baseOp = u_opacities[opIdx];
 
@@ -167,37 +182,38 @@ export function PixelatedCanvas({
           vec3 color = u_colors[colorIdx];
 
           if (u_is_rain > 0.5) {
-            float colHash = random(vec2(st2.x, 7.13));
-            float colHash2 = random(vec2(st2.x, 19.41));
-            float fallSpeed = 7.5 + colHash * 12.5;
-            float streakLen = 7.0 + colHash2 * 13.0;
+            float colHash = hash12(vec2(st2.x, 7.13));
+            float colHash2 = hash12(vec2(st2.x, 19.41));
+            float colHash3 = hash12(vec2(st2.x, 41.73));
             float rowsCount = ceil(u_resolution.y / u_total_size);
-            float cycleRows = max(rowsCount + streakLen + 10.0, 52.0);
-            float dropHead = mod((u_time * u_speed * fallSpeed) + (colHash * 160.0), cycleRows);
-            float dist = mod(dropHead - st2.y + cycleRows, cycleRows);
+            float streakLen = 10.0 + colHash2 * 16.0;
+            float cycleRows = max(rowsCount + streakLen + 8.0, 56.0);
 
-            float trail = 0.0;
-            if (dist < streakLen) {
-              trail = pow(1.0 - (dist / streakLen), 1.65);
-            }
-            float headFlash = dist < 1.25 ? 1.0 : 0.0;
+            float speed1 = 9.0 + colHash * 14.0;
+            float head1 = mod((u_time * u_speed * speed1) + (colHash * 180.0), cycleRows);
+            float dist1 = mod(head1 - st2.y + cycleRows, cycleRows);
+            float trail1 = dist1 < streakLen ? pow(1.0 - (dist1 / streakLen), 1.45) : 0.0;
+            float headFlash1 = dist1 < 1.35 ? 1.0 : 0.0;
 
-            // Second staggered raindrop wave in each column for denser natural rain
-            float fallSpeed2 = 6.0 + colHash2 * 9.0;
-            float dropHead2 = mod((u_time * u_speed * fallSpeed2) + (colHash2 * 220.0) + (cycleRows * 0.5), cycleRows);
-            float dist2 = mod(dropHead2 - st2.y + cycleRows, cycleRows);
-            float trail2 = 0.0;
-            if (dist2 < (streakLen * 0.8)) {
-              trail2 = pow(1.0 - (dist2 / (streakLen * 0.8)), 1.75) * 0.78;
-            }
-            float headFlash2 = dist2 < 1.15 ? 0.85 : 0.0;
+            float speed2 = 7.5 + colHash2 * 11.0;
+            float streak2 = streakLen * 0.85;
+            float head2 = mod((u_time * u_speed * speed2) + (colHash2 * 240.0) + (cycleRows * 0.36), cycleRows);
+            float dist2 = mod(head2 - st2.y + cycleRows, cycleRows);
+            float trail2 = dist2 < streak2 ? pow(1.0 - (dist2 / streak2), 1.55) * 0.9 : 0.0;
+            float headFlash2 = dist2 < 1.2 ? 0.92 : 0.0;
 
-            float combinedTrail = clamp(max(trail, trail2), 0.0, 1.0);
-            float combinedHead = clamp(max(headFlash, headFlash2), 0.0, 1.0);
-            float mist = baseOp * 0.14;
-            float dropAlpha = combinedTrail * (0.45 + 0.55 * baseOp) + combinedHead * 0.35;
+            float speed3 = 11.0 + colHash3 * 12.0;
+            float streak3 = streakLen * 0.72;
+            float head3 = mod((u_time * u_speed * speed3) + (colHash3 * 310.0) + (cycleRows * 0.71), cycleRows);
+            float dist3 = mod(head3 - st2.y + cycleRows, cycleRows);
+            float trail3 = dist3 < streak3 ? pow(1.0 - (dist3 / streak3), 1.65) * 0.8 : 0.0;
+            float headFlash3 = dist3 < 1.1 ? 0.85 : 0.0;
 
-            opacity *= clamp(mist + dropAlpha, 0.0, 1.0) * u_max_alpha;
+            float combinedTrail = clamp(max(trail1, max(trail2, trail3)), 0.0, 1.0);
+            float combinedHead = clamp(max(headFlash1, max(headFlash2, headFlash3)), 0.0, 1.0);
+            float dropAlpha = combinedTrail * (0.6 + 0.4 * baseOp) + combinedHead * 0.5;
+
+            opacity *= clamp(0.015 + dropAlpha, 0.0, 1.0) * u_max_alpha;
             color = mix(u_colors[0], u_colors[4], combinedTrail);
             if (combinedHead > 0.5) {
               color = u_colors[5];
@@ -324,43 +340,53 @@ export function PixelatedCanvas({
       const rows = Math.ceil(height / step);
       const cx = cols / 2;
       const cy = rows / 2;
-      const freq = 5.0;
+      const freq = 4.0;
 
       for (let x = 0; x < cols; x++) {
-        const colHash = hashCell(x, 7.13);
-        const colHash2 = hashCell(x, 19.41);
-        const fallSpeed = 7.5 + colHash * 12.5;
-        const streakLen = 7.0 + colHash2 * 13.0;
-        const cycleRows = Math.max(rows + streakLen + 10, 52);
-        const dropHead =
-          (timeSec * animationSpeed * fallSpeed + colHash * 160) % cycleRows;
+        const colHash = hash12(x, 7.13);
+        const colHash2 = hash12(x, 19.41);
+        const colHash3 = hash12(x, 41.73);
+        const streakLen = 10.0 + colHash2 * 16.0;
+        const cycleRows = Math.max(rows + streakLen + 8, 56);
+        const head1 = (timeSec * animationSpeed * (9 + colHash * 14) + colHash * 180) % cycleRows;
+        const head2 =
+          (timeSec * animationSpeed * (7.5 + colHash2 * 11) + colHash2 * 240 + cycleRows * 0.36) %
+          cycleRows;
+        const head3 =
+          (timeSec * animationSpeed * (11 + colHash3 * 12) + colHash3 * 310 + cycleRows * 0.71) %
+          cycleRows;
 
         for (let y = 0; y < rows; y++) {
-          const showOffset = hashCell(x, y);
-          const tick = Math.floor(timeSec / freq + showOffset + freq);
-          const rand = hashCell(x * tick + 1, y * tick + 1);
+          const showOffset = hash12(x, y);
+          const tick = Math.floor(timeSec / freq + showOffset * 3.0);
+          const rand = hash12(x + tick, y + tick);
           const opIdx = Math.min(9, Math.max(0, Math.floor(rand * 10)));
           const baseOp = normalizedOpacities[opIdx];
           let alpha = baseOp * maxAlpha;
           let colorIdx = Math.min(5, Math.max(0, Math.floor(showOffset * 6)));
 
           if (variant === "rain") {
-            const dist = (dropHead - y + cycleRows) % cycleRows;
-            const trail =
-              dist < streakLen ? Math.pow(1 - dist / streakLen, 1.65) : 0;
-            const headFlash = dist < 1.25 ? 1 : 0;
+            const d1 = (head1 - y + cycleRows) % cycleRows;
+            const d2 = (head2 - y + cycleRows) % cycleRows;
+            const d3 = (head3 - y + cycleRows) % cycleRows;
+            const t1 = d1 < streakLen ? Math.pow(1 - d1 / streakLen, 1.45) : 0;
+            const t2 =
+              d2 < streakLen * 0.85 ? Math.pow(1 - d2 / (streakLen * 0.85), 1.55) * 0.9 : 0;
+            const t3 =
+              d3 < streakLen * 0.72 ? Math.pow(1 - d3 / (streakLen * 0.72), 1.65) * 0.8 : 0;
+            const combinedTrail = Math.min(1, Math.max(t1, t2, t3));
+            const combinedHead = Math.max(d1 < 1.35 ? 1 : 0, d2 < 1.2 ? 0.92 : 0, d3 < 1.1 ? 0.85 : 0);
             alpha =
-              Math.min(
-                1,
-                baseOp * 0.14 + trail * (0.45 + 0.55 * baseOp) + headFlash * 0.35
-              ) * maxAlpha;
-            colorIdx = headFlash > 0.5 ? 5 : trail > 0.55 ? 4 : 1;
+              Math.min(1, 0.015 + combinedTrail * (0.6 + 0.4 * baseOp) + combinedHead * 0.5) *
+              maxAlpha;
+            colorIdx = combinedHead > 0.5 ? 5 : combinedTrail > 0.55 ? 4 : 1;
           } else {
             const dist = Math.hypot(cx - x, cy - y);
             const introOffset = dist * 0.01 + showOffset * 0.15;
             if (timeSec * animationSpeed < introOffset) continue;
           }
 
+          if (alpha <= 0.01) continue;
           const [r, g, b] = palette[colorIdx];
           ctx2d.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
           ctx2d.fillRect(x * step, y * step, size, size);
@@ -380,13 +406,12 @@ export function PixelatedCanvas({
       return;
     }
 
-    if (reducedMotion || paused) {
-      drawFrame(frozenTime);
-    } else {
+    const startLoop = () => {
+      window.cancelAnimationFrame(rafId);
       let lastDraw = 0;
       const renderLoop = (now: number) => {
-        if (!isVisible) return;
-        if (now - lastDraw >= 33) {
+        if (!skipIntersectionPause && !isVisible) return;
+        if (now - lastDraw >= 30) {
           const elapsed = (now - startTime) / 1000;
           frozenTime = elapsed;
           drawFrame(elapsed);
@@ -394,8 +419,14 @@ export function PixelatedCanvas({
         }
         rafId = window.requestAnimationFrame(renderLoop);
       };
-      drawFrame(0.6);
       rafId = window.requestAnimationFrame(renderLoop);
+    };
+
+    if (reducedMotion || paused) {
+      drawFrame(frozenTime);
+    } else {
+      drawFrame(0.9);
+      startLoop();
     }
 
     const resizeObserver = new ResizeObserver(() => {
@@ -406,37 +437,29 @@ export function PixelatedCanvas({
     });
     resizeObserver.observe(parent);
 
-    const intersectionObserver = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        isVisible = entry.isIntersecting;
-        if (isVisible && !reducedMotion && !paused && active) {
-          window.cancelAnimationFrame(rafId);
-          let lastDraw = 0;
-          const renderLoop = (now: number) => {
-            if (!isVisible) return;
-            if (now - lastDraw >= 33) {
-              const elapsed = (now - startTime) / 1000;
-              frozenTime = elapsed;
-              drawFrame(elapsed);
-              lastDraw = now;
+    const intersectionObserver = skipIntersectionPause
+      ? null
+      : new IntersectionObserver(
+          (entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            isVisible = entry.isIntersecting;
+            if (isVisible && !reducedMotion && !paused && active) {
+              startLoop();
+            } else {
+              window.cancelAnimationFrame(rafId);
             }
-            rafId = window.requestAnimationFrame(renderLoop);
-          };
-          rafId = window.requestAnimationFrame(renderLoop);
-        } else {
-          window.cancelAnimationFrame(rafId);
-        }
-      },
-      { threshold: 0.02 }
-    );
-    intersectionObserver.observe(canvas);
+          },
+          { threshold: 0.01 }
+        );
+    if (intersectionObserver) {
+      intersectionObserver.observe(canvas);
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
-      intersectionObserver.disconnect();
+      intersectionObserver?.disconnect();
       if (gl) {
         if (buffer) gl.deleteBuffer(buffer);
         if (program) gl.deleteProgram(program);
@@ -452,6 +475,7 @@ export function PixelatedCanvas({
     variant,
     paused,
     active,
+    skipIntersectionPause,
     reducedMotion,
   ]);
 

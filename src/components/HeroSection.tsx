@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { DRIVE_FOLDERS } from "@/data/kkn-data";
 import { PauseIcon, PlayIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 import { PixelatedCanvas } from "./PixelatedCanvas";
+import { UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
 interface HeroSectionProps {
   motionPaused: boolean;
@@ -13,24 +13,22 @@ export function HeroSection({
   motionPaused,
   onToggleMotion,
 }: HeroSectionProps) {
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
   return (
     <section className={styles.heroOuter} aria-labelledby="hero-heading">
       <div className={styles.heroCanvasStage}>
         <PixelatedCanvas
           variant="rain"
-          animationSpeed={1.55}
-          totalSize={8}
-          dotSize={4}
+          animationSpeed={1.9}
+          totalSize={9}
+          dotSize={5}
           maxAlpha={1}
           paused={motionPaused}
           colors={[
-            [0, 180, 0],
-            [0, 220, 0],
-            [100, 255, 100],
+            [0, 175, 0],
+            [0, 225, 0],
+            [140, 255, 140],
           ]}
-          opacities={[0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.92, 1, 1]}
+          opacities={[0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.96, 1, 1]}
         />
 
         {/* Targeted glow accent #1 (R-13) + readability gradient matching HeroWithCanvasReveal */}
@@ -41,15 +39,11 @@ export function HeroSection({
 
         <div className={styles.heroCenterBlock}>
           <div className={styles.heroUnikomRow}>
-            <Image
-              src={`${basePath}/unikom-logo-2025.png`}
-              alt="Logo Universitas Komputer Indonesia (UNIKOM)"
-              width={52}
-              height={52}
-              preload
-              loading="eager"
-              fetchPriority="high"
-              className={styles.heroUnikomImg}
+            <UnikomAsciiEmblem
+              size={64}
+              paused={motionPaused}
+              decorative={false}
+              ariaLabel="Logo ASCII animasi Universitas Komputer Indonesia (UNIKOM)"
             />
             <span className={styles.heroUnikomLabel}>
               Universitas Komputer Indonesia · KKN Kelompok 3

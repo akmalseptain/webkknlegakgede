@@ -10,15 +10,15 @@ import styles from "./KknPortal.module.css";
 import { PixelatedCanvas, type RgbColor } from "./PixelatedCanvas";
 
 const LIGHT_RAIN_COLORS: RgbColor[] = [
-  [22, 163, 74],
-  [16, 185, 129],
+  [16, 122, 54],
+  [21, 148, 66],
   [34, 197, 94],
 ];
 
 const DARK_RAIN_COLORS: RgbColor[] = [
-  [0, 155, 0],
-  [0, 210, 0],
-  [100, 255, 100],
+  [0, 175, 0],
+  [0, 225, 0],
+  [148, 255, 148],
 ];
 
 export function FullPagePixelRain({ paused }: { paused: boolean }) {
@@ -34,13 +34,14 @@ export function FullPagePixelRain({ paused }: { paused: boolean }) {
     <div className={styles.fullPageRainLayer} aria-hidden="true">
       <PixelatedCanvas
         variant="rain"
-        animationSpeed={1.25}
-        totalSize={9}
-        dotSize={4}
-        maxAlpha={isDark ? 0.28 : 0.24}
+        animationSpeed={1.75}
+        totalSize={10}
+        dotSize={6}
+        maxAlpha={isDark ? 0.56 : 0.42}
         paused={paused}
+        skipIntersectionPause
         colors={isDark ? DARK_RAIN_COLORS : LIGHT_RAIN_COLORS}
-        opacities={[0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.92, 1, 1]}
+        opacities={[0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 1, 1]}
       />
     </div>
   );

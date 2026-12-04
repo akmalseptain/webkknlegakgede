@@ -5,8 +5,8 @@
   --foreground: #0a0a0a;
   --secondary: #f5f5f5;
   --surface-hover: #ebebeb;
-  --muted-foreground: #4a4a4a;
-  --reveal-muted: #595959;
+  --muted-foreground: #333333;
+  --reveal-muted: #525252;
   --border: #e5e5e5;
   --border-interactive: #737373;
   --primary: #0a0a0a;
@@ -38,7 +38,7 @@
   --foreground: #fafafa;
   --secondary: #171717;
   --surface-hover: #242424;
-  --muted-foreground: #c4c4c4;
+  --muted-foreground: #d4d4d4;
   --reveal-muted: #969696;
   --border: #262626;
   --border-interactive: #6e6e6e;
@@ -93,9 +93,10 @@ body {
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
-  font-size: 1rem;
-  line-height: 1.6;
+  font-family: var(--font-pixel), var(--font-mono), system-ui, sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.62;
+  letter-spacing: 0.015em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.2s ease, color 0.2s ease;

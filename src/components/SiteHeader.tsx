@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   useEffect,
   useLayoutEffect,
@@ -18,6 +17,7 @@ import {
 } from "@/lib/local-store";
 import { CloseIcon, MenuIcon, MoonIcon, PauseIcon, PlayIcon, SunIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
+import { UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
 const NAV_ITEMS = [
   { href: "#unikom", label: "UNIKOM" },
@@ -36,7 +36,6 @@ export function SiteHeader({
   motionPaused: boolean;
   onToggleMotion: () => void;
 }) {
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const theme = useSyncExternalStore(
     subscribeStore,
     getThemeSnapshot,
@@ -95,14 +94,7 @@ export function SiteHeader({
       >
         <div className={styles.floatingHeaderInner}>
           <a href="#main-content" className={styles.brandMark}>
-            <Image
-              src={`${basePath}/unikom-logo-2025.png`}
-              alt=""
-              width={28}
-              height={28}
-              loading="eager"
-              className={styles.brandLogoImg}
-            />
+            <UnikomAsciiEmblem size={32} paused={motionPaused} decorative />
             <span>KKN 03</span>
           </a>
 
@@ -189,13 +181,7 @@ export function SiteHeader({
           >
             <div className={styles.drawerHeader}>
               <span className={styles.drawerTitle}>
-                <Image
-                  src={`${basePath}/unikom-logo-2025.png`}
-                  alt=""
-                  width={26}
-                  height={26}
-                  className={styles.brandLogoImg}
-                />
+                <UnikomAsciiEmblem size={30} paused={motionPaused} decorative />
                 <span>UNIKOM · KKN 03</span>
               </span>
               <button

@@ -422,32 +422,32 @@
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-      ellipse 94% 48% at 50% 44%,
-      rgba(0, 0, 0, 0.82) 0%,
-      rgba(0, 0, 0, 0.56) 62%,
-      rgba(0, 0, 0, 0.16) 100%
+      ellipse 88% 46% at 50% 44%,
+      rgba(0, 0, 0, 0.72) 0%,
+      rgba(0, 0, 0, 0.42) 60%,
+      rgba(0, 0, 0, 0.06) 100%
     ),
     linear-gradient(
       to bottom,
-      rgba(0, 0, 0, 0.36) 0%,
+      rgba(0, 0, 0, 0.28) 0%,
       transparent 35%,
-      rgba(0, 0, 0, 0.64) 100%
+      rgba(0, 0, 0, 0.56) 100%
     );
 }
 
 @media (min-width: 768px) {
   .heroContrastScrim {
     background: radial-gradient(
-        ellipse 58% 44% at 50% 44%,
-        rgba(0, 0, 0, 0.8) 0%,
-        rgba(0, 0, 0, 0.36) 68%,
-        rgba(0, 0, 0, 0.16) 100%
+        ellipse 54% 42% at 50% 44%,
+        rgba(0, 0, 0, 0.72) 0%,
+        rgba(0, 0, 0, 0.28) 65%,
+        rgba(0, 0, 0, 0.04) 100%
       ),
       linear-gradient(
         to bottom,
-        rgba(0, 0, 0, 0.35) 0%,
+        rgba(0, 0, 0, 0.28) 0%,
         transparent 35%,
-        rgba(0, 0, 0, 0.65) 100%
+        rgba(0, 0, 0, 0.56) 100%
       );
   }
 }
@@ -470,7 +470,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 18px;
 }
 
@@ -480,25 +480,25 @@
 }
 
 .heroUnikomLabel {
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-weight: 500;
-  letter-spacing: 0.015em;
-  color: #e5e5e5;
+  letter-spacing: 0.02em;
+  color: #f5f5f5;
 }
 
 .heroCenterTitle {
-  font-size: clamp(2.25rem, 5.2vw, 3.75rem);
+  font-size: clamp(2.2rem, 5vw, 3.7rem);
   font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  line-height: 1.12;
+  letter-spacing: 0em;
   color: #ffffff;
   margin-bottom: 20px;
 }
 
 .heroCenterLead {
-  font-size: clamp(1.05rem, 1.8vw, 1.35rem);
-  line-height: 1.5;
-  color: #d4d4d4;
+  font-size: clamp(1.05rem, 1.8vw, 1.32rem);
+  line-height: 1.55;
+  color: #e5e5e5;
   max-width: 44rem;
   margin-inline: auto;
 }
@@ -564,7 +564,7 @@
   border: 1px solid rgba(255, 255, 255, 0.32);
   background-color: rgba(0, 0, 0, 0.55);
   color: #ffffff;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 500;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
@@ -587,10 +587,10 @@
 }
 
 .heroDisplayWordmark {
-  font-size: clamp(2.8rem, 13.5vw, 11.5rem);
-  font-weight: 500;
-  line-height: 0.82;
-  letter-spacing: -0.05em;
+  font-size: clamp(2.5rem, 11.5vw, 9.6rem);
+  font-weight: 700;
+  line-height: 0.88;
+  letter-spacing: 0.03em;
   color: rgba(255, 255, 255, 0.95);
   user-select: none;
   text-align: center;
@@ -615,14 +615,14 @@
 }
 
 .taglineText {
-  max-width: 42rem;
+  max-width: 44rem;
   margin-inline: auto;
   text-align: center;
   font-size: clamp(1.5rem, 3vw, 2.5rem);
-  font-weight: 400;
-  line-height: 1.32;
-  letter-spacing: -0.02em;
-  color: var(--muted-foreground);
+  font-weight: 500;
+  line-height: 1.38;
+  letter-spacing: 0.005em;
+  color: var(--foreground);
 }
 
 /* UNIKOM 2025 3D ASCII Emblem Stage (adapted from akmalseptain/uby) */
@@ -633,6 +633,14 @@
   justify-content: center;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.asciiEmblemBadge {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 206, 42, 0.5);
+  background-color: #000000;
 }
 
 .unikomLockupImg {
@@ -737,10 +745,10 @@
 }
 
 .philosophyBigTitle {
-  font-size: clamp(2.5rem, 7.2vw, 6.2rem);
-  font-weight: 500;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
+  font-size: clamp(2.4rem, 6.8vw, 5.8rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: 0.01em;
   color: var(--foreground);
 }
 
@@ -988,10 +996,10 @@
 }
 
 .revealStatement {
-  font-size: clamp(1.6rem, 3.2vw, 3rem);
+  font-size: clamp(1.55rem, 3vw, 2.8rem);
   font-weight: 600;
-  line-height: 1.28;
-  letter-spacing: -0.02em;
+  line-height: 1.32;
+  letter-spacing: 0.005em;
 }
 
 .revealWordMuted {
@@ -1027,15 +1035,15 @@
 
 .centeredSectionTitle {
   font-size: clamp(1.85rem, 3.6vw, 3rem);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: 0.005em;
   color: var(--foreground);
 }
 
 .centeredSectionLabel {
   margin-top: 20px;
-  font-size: 0.875rem;
+  font-size: 0.96rem;
   color: var(--muted-foreground);
 }
 
@@ -1045,14 +1053,14 @@
 
 .leftSectionTitle {
   font-size: clamp(1.75rem, 3vw, 2.25rem);
-  font-weight: 500;
-  letter-spacing: -0.025em;
+  font-weight: 600;
+  letter-spacing: 0.005em;
   color: var(--foreground);
 }
 
 .leftSectionSubtitle {
   margin-top: 8px;
-  font-size: 0.96rem;
+  font-size: 1rem;
   color: var(--muted-foreground);
   max-width: 60ch;
 }
@@ -1092,7 +1100,7 @@
 }
 
 .sectionEyebrow {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -1101,14 +1109,14 @@
 
 .sectionTitle {
   font-size: clamp(1.75rem, 3vw, 2.25rem);
-  font-weight: 500;
-  line-height: 1.18;
-  letter-spacing: -0.025em;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: 0.005em;
   color: var(--foreground);
 }
 
 .sectionSubtitle {
-  font-size: 0.96rem;
+  font-size: 1rem;
   color: var(--muted-foreground);
   max-width: 60ch;
 }
@@ -1518,7 +1526,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-pixel), var(--font-mono), monospace;
   font-weight: 700;
   font-size: 0.98rem;
 }
@@ -1612,7 +1620,7 @@
 }
 
 .statusMeta {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-pixel), var(--font-mono), monospace;
   font-size: 0.82rem;
   color: var(--muted-foreground);
 }

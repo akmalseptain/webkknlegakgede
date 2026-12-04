@@ -1,23 +1,19 @@
-import Image from "next/image";
 import { DRIVE_FOLDERS } from "@/data/kkn-data";
 import styles from "./KknPortal.module.css";
+import { UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
-export function SiteFooter() {
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
+export function SiteFooter({
+  motionPaused = false,
+}: {
+  motionPaused?: boolean;
+}) {
   return (
     <footer className={styles.footer}>
       <div className={styles.footerTop}>
         <div className={styles.footerGrid}>
           <div className={styles.footerBrandCol}>
             <a href="#main-content" className={styles.footerLogo}>
-              <Image
-                src={`${basePath}/unikom-logo-2025.png`}
-                alt=""
-                width={34}
-                height={34}
-                className={styles.brandLogoImg}
-              />
+              <UnikomAsciiEmblem size={40} paused={motionPaused} decorative />
               <span>UNIKOM · KKN 03</span>
             </a>
             <p className={styles.footerDesc}>

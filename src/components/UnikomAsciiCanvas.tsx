@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { UNIKOM_GRID_ROWS, UNIKOM_GRID_SIZE } from "@/data/unikom-ascii-model";
 import { PauseIcon, PlayIcon, RefreshIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
@@ -35,11 +41,11 @@ const COLORS: readonly [number, number, number][] = [
   [255, 206, 42], // GOLD_OUTER
   [188, 146, 24], // GOLD_INNER
   [255, 247, 18], // YELLOW_FIELD
-  [20, 152, 224], // BLUE_CIRCLE
+  [24, 162, 232], // BLUE_CIRCLE
   [234, 34, 46], // ARROW_RED
   [255, 255, 255], // GLINT
-  [244, 250, 255], // MOTIF_WHITE
-  [24, 28, 36], // INK_DARK (black engraving inside yellow band)
+  [246, 251, 255], // MOTIF_WHITE
+  [22, 26, 34], // INK_DARK
   [255, 222, 130], // SPARK_GOLD
   [80, 146, 198], // REFL
 ];
@@ -91,48 +97,6 @@ function cross3(
   ];
 }
 
-const ASCII_FONT: Record<string, readonly string[]> = {
-  A: ["01110", "10001", "11111", "10001", "10001"],
-  B: ["11110", "10001", "11110", "10001", "11110"],
-  C: ["01111", "10000", "10000", "10000", "01111"],
-  D: ["11110", "10001", "10001", "10001", "11110"],
-  E: ["11111", "10000", "11110", "10000", "11111"],
-  F: ["11111", "10000", "11110", "10000", "10000"],
-  G: ["01111", "10000", "10011", "10001", "01111"],
-  H: ["10001", "10001", "11111", "10001", "10001"],
-  I: ["111", "010", "010", "010", "111"],
-  J: ["00111", "00010", "00010", "10010", "01100"],
-  K: ["10010", "10100", "11000", "10100", "10010"],
-  L: ["10000", "10000", "10000", "10000", "11111"],
-  M: ["10001", "11011", "10101", "10001", "10001"],
-  N: ["10001", "11001", "10101", "10011", "10001"],
-  O: ["01110", "10001", "10001", "10001", "01110"],
-  P: ["11110", "10001", "11110", "10000", "10000"],
-  Q: ["01110", "10001", "10001", "10011", "01111"],
-  R: ["11110", "10001", "11110", "10100", "10010"],
-  S: ["01111", "10000", "01110", "00001", "11110"],
-  T: ["11111", "00100", "00100", "00100", "00100"],
-  U: ["10001", "10001", "10001", "10001", "01110"],
-  V: ["10001", "10001", "10001", "01010", "00100"],
-  W: ["10001", "10001", "10101", "11011", "10001"],
-  X: ["10001", "01010", "00100", "01010", "10001"],
-  Y: ["10001", "01010", "00100", "00100", "00100"],
-  Z: ["11111", "00010", "00100", "01000", "11111"],
-  "0": ["01110", "10011", "10101", "11001", "01110"],
-  "1": ["010", "110", "010", "010", "111"],
-  "2": ["01110", "10001", "00110", "01000", "11111"],
-  "3": ["11110", "00001", "01110", "00001", "11110"],
-  "4": ["10010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "11110"],
-  "6": ["01110", "10000", "11110", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000"],
-  "8": ["01110", "10001", "01110", "10001", "01110"],
-  "9": ["01110", "10001", "01111", "00001", "01110"],
-  "-": ["000", "000", "111", "000", "000"],
-  "*": ["10101", "01110", "11111", "01110", "10101"],
-  " ": ["00", "00", "00", "00", "00"],
-};
-
 interface UnikomPointModel {
   nh: number;
   hp: Float32Array;
@@ -173,7 +137,6 @@ function buildUnikomCrest(): UnikomPointModel {
       const spec = CHAR_SPEC[ch] ?? CHAR_SPEC.G;
       const wx = (x / (n - 1) - 0.5) * scale;
 
-      // Subtle bevel tilt at edges for metallic/3D response
       let dx = 0;
       let dy = 0;
       if (cellAt(x + 1, y) === ".") dx += 0.32;
@@ -182,19 +145,16 @@ function buildUnikomCrest(): UnikomPointModel {
       if (cellAt(x, y + 1) === ".") dy -= 0.32;
 
       const [fnx, fny, fnz] = norm3([dx, dy, 1.0]);
-      // Front crest (+z)
       pts.push(wx, wy, spec.z);
       nrms.push(fnx, fny, fnz);
       tags.push(spec.tag);
       parts.push(spec.part);
 
-      // Upright back crest (-z): mirroring X ensures 180-deg spin reads forward left-to-right
       pts.push(-wx, wy, -spec.z);
       nrms.push(-fnx, fny, -fnz);
       tags.push(spec.tag);
       parts.push(spec.part);
 
-      // Extruded gold edge walls on outer silhouette pixels
       const isPerimeter =
         cellAt(x + 1, y) === "." ||
         cellAt(x - 1, y) === "." ||
@@ -234,6 +194,41 @@ function buildUnikomCrest(): UnikomPointModel {
   return { nh, hp, hn, htag, hpart, height };
 }
 
+interface MiniCell {
+  gx: number;
+  gy: number;
+  rgb: readonly [number, number, number];
+  glyph: string;
+}
+
+const MINI_DIM = 22;
+const MINI_GLYPHS = ["@", "#", "$", "8", "B", "+"] as const;
+let cachedMiniCells: MiniCell[] | null = null;
+
+function getMiniEmblemCells(): MiniCell[] {
+  if (cachedMiniCells) return cachedMiniCells;
+  const cells: MiniCell[] = [];
+  const step = UNIKOM_GRID_SIZE / MINI_DIM;
+  for (let gy = 0; gy < MINI_DIM; gy++) {
+    const sy = Math.min(UNIKOM_GRID_SIZE - 1, Math.floor((gy + 0.5) * step));
+    const row = UNIKOM_GRID_ROWS[sy] ?? "";
+    for (let gx = 0; gx < MINI_DIM; gx++) {
+      const sx = Math.min(UNIKOM_GRID_SIZE - 1, Math.floor((gx + 0.5) * step));
+      const ch = row[sx] ?? ".";
+      if (ch === ".") continue;
+      const spec = CHAR_SPEC[ch] ?? CHAR_SPEC.G;
+      const rgb =
+        spec.tag === INK_DARK
+          ? ([160, 140, 22] as const)
+          : (COLORS[spec.tag] ?? COLORS[GOLD_OUTER]);
+      const glyph = MINI_GLYPHS[(gx * 3 + gy * 5) % MINI_GLYPHS.length];
+      cells.push({ gx, gy, rgb, glyph });
+    }
+  }
+  cachedMiniCells = cells;
+  return cells;
+}
+
 function subscribeReducedMotion(callback: () => void): () => void {
   if (typeof window === "undefined" || !window.matchMedia) {
     return () => {};
@@ -250,6 +245,103 @@ function getReducedMotionSnapshot(): boolean {
 
 function getReducedMotionServerSnapshot(): boolean {
   return false;
+}
+
+export function UnikomAsciiEmblem({
+  size = 36,
+  paused = false,
+  decorative = true,
+  ariaLabel = "Logo ASCII animasi Universitas Komputer Indonesia (UNIKOM)",
+  className = "",
+}: {
+  size?: number;
+  paused?: boolean;
+  decorative?: boolean;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pxW = Math.round(size * dpr);
+    if (canvas.width !== pxW || canvas.height !== pxW) {
+      canvas.width = pxW;
+      canvas.height = pxW;
+    }
+
+    const cells = getMiniEmblemCells();
+    const pad = pxW * 0.08;
+    const cellW = (pxW - pad * 2) / MINI_DIM;
+    const fontPx = Math.max(3.5, cellW * 1.15);
+    const start = performance.now();
+
+    const drawBadge = (tSec: number) => {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, pxW, pxW);
+
+      ctx.font = `700 ${fontPx.toFixed(1)}px Consolas, Menlo, "DejaVu Sans Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const sweep = (tSec * 1.6) % 2.4;
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        const normPos = (cell.gx + cell.gy) / (MINI_DIM * 2);
+        const glint = Math.max(0, 1 - Math.abs(normPos - sweep) * 4.2);
+        const pulse = 0.85 + 0.15 * Math.sin(tSec * 3.4 + cell.gx * 0.4 - cell.gy * 0.3);
+        const boost = Math.min(1.25, pulse + glint * 0.45);
+        const [baseR, baseG, baseB] = cell.rgb;
+        const r = Math.min(255, Math.round(baseR * boost + glint * 70));
+        const g = Math.min(255, Math.round(baseG * boost + glint * 70));
+        const b = Math.min(255, Math.round(baseB * boost + glint * 70));
+        const cx = pad + (cell.gx + 0.5) * cellW;
+        const cy = pad + (cell.gy + 0.5) * cellW;
+        const charIdx = Math.floor(tSec * 3 + cell.gx + cell.gy * 2) % MINI_GLYPHS.length;
+        const glyph = glint > 0.55 ? "*" : MINI_GLYPHS[charIdx];
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillText(glyph, cx, cy);
+      }
+    };
+
+    drawBadge(0.6);
+    if (paused || reducedMotion) return;
+
+    let rafId = 0;
+    let lastDraw = 0;
+    const loop = (now: number) => {
+      if (now - lastDraw >= 45) {
+        drawBadge((now - start) / 1000);
+        lastDraw = now;
+      }
+      rafId = window.requestAnimationFrame(loop);
+    };
+    rafId = window.requestAnimationFrame(loop);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [size, paused, reducedMotion]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={size}
+      height={size}
+      aria-hidden={decorative ? "true" : undefined}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : ariaLabel}
+      className={`${styles.asciiEmblemBadge} ${className}`.trim()}
+      style={{ width: size, height: size }}
+    />
+  );
 }
 
 let cachedUnikomCrest: UnikomPointModel | null = null;
@@ -279,7 +371,7 @@ export function UnikomAsciiCanvas({
 
   const effectivePaused = globalPaused || localPaused || reducedMotion;
 
-  const timeRef = useRef<number>(4.2);
+  const timeRef = useRef<number>(5.2);
   const hasStartedRef = useRef<boolean>(false);
   const resetTrailFnRef = useRef<(() => void) | null>(null);
 
@@ -390,67 +482,6 @@ export function UnikomAsciiCanvas({
       if (ax > 2 * ay) return AT["|"];
       if (ay > 2 * ax) return gy > 0 ? AT["_"] : AT["-"];
       return gx * gy > 0 ? AT["/"] : AT["\\"];
-    };
-
-    const stampAsciiLine = (
-      text: string,
-      row0: number,
-      tagMain: number,
-      tagAccent: number,
-      time: number,
-      scaleX = 1
-    ) => {
-      const glyphs: {
-        ch: string;
-        g: readonly string[];
-        gw: number;
-        rawW: number;
-      }[] = [];
-      let totalW = 0;
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-        const g = ASCII_FONT[ch] ?? ASCII_FONT[" "];
-        const gw = g[0].length * scaleX;
-        glyphs.push({ ch, g, gw, rawW: g[0].length });
-        totalW += gw + (i < text.length - 1 ? 1 : 0);
-      }
-      let col = Math.floor((COLS - totalW) / 2);
-      const t4 = (time * 6) | 0;
-      const brightPool = FILL[3];
-
-      for (let i = 0; i < glyphs.length; i++) {
-        const { ch, g, gw, rawW } = glyphs[i];
-        const isStar = ch === "*";
-        for (let r = 0; r < 5; r++) {
-          const rr = row0 + r;
-          if (rr < 0 || rr >= ROWS) continue;
-          const line = g[r];
-          for (let c = 0; c < rawW; c++) {
-            if (line[c] !== "1") continue;
-            for (let sx = 0; sx < scaleX; sx++) {
-              const cc = col + c * scaleX + sx;
-              if (cc < 0 || cc >= COLS) continue;
-              const idx = rr * COLS + cc;
-              const h = hashGrid[idx];
-              const wave =
-                0.88 + 0.12 * Math.sin(time * 4.0 + cc * 0.18 - r * 0.4);
-              const twinkle = (h + t4) % 19 === 0;
-              charGrid[idx] = twinkle
-                ? AT["*"]
-                : brightPool[(h + t4 + r * 3 + c) % 12];
-              lumGrid[idx] = twinkle ? 1.0 : wave;
-              tagGrid[idx] = twinkle ? GLINT : isStar ? tagAccent : tagMain;
-            }
-          }
-        }
-        col += gw + 1;
-      }
-    };
-
-    const stampAllAsciiText = (time: number) => {
-      stampAsciiLine("* UNIKOM *", 1, GOLD_OUTER, ARROW_RED, time, 1);
-      stampAsciiLine("KKN 03 LEBAKGEDE", 7, SPARK_GOLD, GLINT, time, 1);
-      stampAsciiLine("RW 08 - RW 11", ROWS - 15, BLUE_CIRCLE, GLINT, time, 1);
     };
 
     const rays = (cy: number, cx: number, reach: number, strength: number) => {
@@ -581,8 +612,7 @@ export function UnikomAsciiCanvas({
         const spec = Math.pow(a, 24) + 0.65 * Math.pow(b, 18);
         const shade = 0.6 + 0.6 * diff + 0.35 * spec;
         bs[i] = shade;
-        bkind[i] =
-          htag[i] !== INK_DARK && spec > 0.96 ? GLINT : htag[i];
+        bkind[i] = htag[i] !== INK_DARK && spec > 0.96 ? GLINT : htag[i];
         const p = project(rx, py, rz);
         if (!p) continue;
         const g = p[1] * COLS + p[0];
@@ -783,7 +813,6 @@ export function UnikomAsciiCanvas({
         rays(cy, cx, (2 + 3 * Math.min(v, 1.1)) | 0, 0.55);
       }
 
-      stampAllAsciiText(time);
       return {
         bloom: s - 0.5,
         deg: (((yaw * 180) / Math.PI) % 360 + 360) % 360,
@@ -791,8 +820,41 @@ export function UnikomAsciiCanvas({
       };
     };
 
+    const getPixelFontFamily = (): string => {
+      if (typeof window === "undefined") return "monospace";
+      return getComputedStyle(document.body).fontFamily || '"Pixelify Sans", monospace';
+    };
+
+    const drawGlowingBanners = (ctx: CanvasRenderingContext2D, time: number, pixelFont: string) => {
+      const pulseTop = 0.9 + 0.1 * Math.sin(time * 3.5);
+      const pulseSub = 0.92 + 0.08 * Math.cos(time * 2.8);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      // Clear crisp readable Pixelify Sans banners inside the glowing ASCII bloom pipeline
+      ctx.font = `700 54px ${pixelFont}`;
+      ctx.fillStyle = `rgba(255, 206, 42, ${pulseTop.toFixed(2)})`;
+      ctx.fillText("UNIKOM", W / 2, 54);
+
+      ctx.font = `700 44px ${pixelFont}`;
+      ctx.fillStyle = "rgb(238, 42, 54)";
+      ctx.fillText("*", W / 2 - 140, 54);
+      ctx.fillText("*", W / 2 + 140, 54);
+
+      ctx.font = `600 34px ${pixelFont}`;
+      ctx.fillStyle = `rgba(255, 232, 130, ${pulseSub.toFixed(2)})`;
+      ctx.fillText("KKN 03 LEBAKGEDE", W / 2, 108);
+
+      ctx.font = `700 32px ${pixelFont}`;
+      ctx.fillStyle = `rgba(56, 189, 248, ${pulseSub.toFixed(2)})`;
+      ctx.fillText("RW 08 - RW 11", W / 2, 782);
+      ctx.restore();
+    };
+
     const drawComposite = (currentTime: number, animateTrail: boolean) => {
       const info = computeFrame(currentTime);
+      const pixelFont = getPixelFontFamily();
 
       frameCtx.clearRect(0, 0, W, H);
       frameCtx.font = `${FONT_PX}px Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace`;
@@ -816,6 +878,8 @@ export function UnikomAsciiCanvas({
           frameCtx.fillText(CHARS[chIdx], c * CW, y);
         }
       }
+
+      drawGlowingBanners(frameCtx, currentTime, pixelFont);
 
       if (animateTrail) {
         trailCtx.globalCompositeOperation = "source-over";
@@ -856,24 +920,26 @@ export function UnikomAsciiCanvas({
       );
 
       screenCtx.globalCompositeOperation = "lighter";
-      screenCtx.globalAlpha = 0.68;
+      screenCtx.globalAlpha = 0.62;
       screenCtx.drawImage(blur1Canvas, 0, 0, W, H);
-      screenCtx.globalAlpha = 0.38;
+      screenCtx.globalAlpha = 0.34;
       screenCtx.drawImage(blur2Canvas, 0, 0, W, H);
       screenCtx.globalAlpha = 1.0;
       screenCtx.globalCompositeOperation = "source-over";
 
-      const yHud = H - 48;
-      screenCtx.font = `17px Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace`;
+      const yHud = H - 52;
+      screenCtx.font = `600 19px ${pixelFont}`;
       screenCtx.textBaseline = "top";
       screenCtx.fillStyle = "rgb(108, 198, 255)";
-      screenCtx.fillText(MSG_TITLE, 52, yHud - 44);
-      screenCtx.fillStyle = "rgb(172, 180, 196)";
-      screenCtx.fillText(MSG_SIGN, 52, yHud - 22);
+      screenCtx.fillText(MSG_TITLE, 52, yHud - 48);
+      screenCtx.font = `500 18px ${pixelFont}`;
+      screenCtx.fillStyle = "rgb(196, 204, 218)";
+      screenCtx.fillText(MSG_SIGN, 52, yHud - 24);
 
       const bloomStr = (info.bloom * 100).toFixed(1).padStart(5, " ");
       const swayStr = info.deg.toFixed(2).padStart(6, "0");
-      screenCtx.fillStyle = "rgb(144, 152, 168)";
+      screenCtx.font = `400 17px ${pixelFont}`;
+      screenCtx.fillStyle = "rgb(164, 174, 190)";
       screenCtx.fillText(`bloom ${bloomStr}%   spin ${swayStr}°`, 52, yHud);
 
       const countStr = info.count.toLocaleString("en-US").padStart(6, "0");
@@ -882,6 +948,7 @@ export function UnikomAsciiCanvas({
       const stateLabel = effectivePaused
         ? `|| JEDA · t ${currentTime.toFixed(2).padStart(5, "0")}s`
         : `${(((currentTime * 2) | 0) % 2 === 0 ? "●" : " ")} t ${currentTime.toFixed(2).padStart(5, "0")}s`;
+      screenCtx.font = `600 18px ${pixelFont}`;
       screenCtx.fillStyle = "rgb(255, 224, 72)";
       const tw = screenCtx.measureText(stateLabel).width;
       screenCtx.fillText(stateLabel, W - 52 - tw, 30);
@@ -902,8 +969,18 @@ export function UnikomAsciiCanvas({
     }
 
     drawComposite(timeRef.current, false);
+    let cancelled = false;
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) {
+          drawComposite(timeRef.current, false);
+        }
+      });
+    }
+
     if (effectivePaused) {
       return () => {
+        cancelled = true;
         observer?.disconnect();
       };
     }
@@ -928,6 +1005,7 @@ export function UnikomAsciiCanvas({
     rafId = window.requestAnimationFrame(loop);
 
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };

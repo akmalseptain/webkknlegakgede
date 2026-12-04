@@ -1,17 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import { CrosshairIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
-import { UnikomAsciiCanvas } from "./UnikomAsciiCanvas";
+import { UnikomAsciiCanvas, UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
 export function UnikomAsciiSection({
   motionPaused,
 }: {
   motionPaused: boolean;
 }) {
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
   return (
     <section
       id="unikom"
@@ -21,13 +18,11 @@ export function UnikomAsciiSection({
       <div className={styles.evasionContainer}>
         <div className={styles.centeredSectionIntro}>
           <div className={styles.unikomHeadingLockup}>
-            <Image
-              src={`${basePath}/unikom-logo-2025.png`}
-              alt="Logo resmi Universitas Komputer Indonesia (UNIKOM)"
-              width={48}
-              height={48}
-              loading="eager"
-              className={styles.unikomLockupImg}
+            <UnikomAsciiEmblem
+              size={52}
+              paused={motionPaused}
+              decorative={false}
+              ariaLabel="Logo ASCII animasi Universitas Komputer Indonesia (UNIKOM)"
             />
             <span className={styles.unikomLockupLabel}>
               Universitas Komputer Indonesia
