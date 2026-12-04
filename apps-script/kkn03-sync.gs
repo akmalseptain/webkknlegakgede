@@ -405,7 +405,38 @@ function updateModuleTabs_(ss, snapshot) {
   );
 }
 
-function doGet() {
+const MEDIA_FOLDER_ID = "1KKKq_G4Xd3jeMJHCQxQZwkQMyY43Xn4w";
+
+function listMedia_() {
+  const items = [];
+  const files = DriveApp.getFolderById(MEDIA_FOLDER_ID).getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    const type = f.getMimeType();
+    if (type.indexOf("image/") !== 0 && type.indexOf("video/") !== 0) continue;
+    const id = f.getId();
+    items.push({
+      id: id,
+      name: f.getName(),
+      mimeType: type,
+      modifiedTime: f.getLastUpdated().toISOString(),
+      rw: "Semua RW",
+      url: "https://drive.google.com/file/d/" + id + "/view",
+      thumbnailUrl: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1000",
+    });
+  }
+  items.sort(function (a, b) {
+    return a.modifiedTime < b.modifiedTime ? 1 : -1;
+  });
+  return items;
+}
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === "media") {
+    return ContentService.createTextOutput(
+      JSON.stringify({ items: listMedia_() })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
   const ss = getSpreadsheet_();
   const snapshot = readSnapshot_(ss);
   const sheetAttendance = readAttendanceFromSheet_(ss);

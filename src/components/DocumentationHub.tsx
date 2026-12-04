@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   DRIVE_FOLDERS,
+  type DriveFileEntry,
   type DriveManifest,
   type RwCode,
 } from "@/data/kkn-data";
@@ -98,6 +99,13 @@ export function DocumentationHub({
     };
   }, [lightboxIndex]);
 
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_SYNC_API_URL?.trim()) {
+      void refreshDriveDocumentation();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- jalan sekali saat dibuka
+  }, []);
+
   async function refreshDriveDocumentation() {
     setSyncState("loading");
     setSyncError(null);
@@ -110,6 +118,21 @@ export function DocumentationHub({
         throw new Error(`Status HTTP ${response.status}`);
       }
       const nextManifest = (await response.json()) as DriveManifest;
+      const syncUrl = process.env.NEXT_PUBLIC_SYNC_API_URL?.trim();
+      if (syncUrl) {
+        try {
+          const live = await fetch(`${syncUrl}?action=media`, {
+            cache: "no-store",
+          });
+          const data = (await live.json()) as { items?: DriveFileEntry[] };
+          if (Array.isArray(data.items)) {
+            nextManifest.folders.dokumentasi.items = data.items;
+            nextManifest.lastCheckedIso = new Date().toISOString();
+          }
+        } catch {
+          /* endpoint lama atau offline: tetap pakai manifest statis */
+        }
+      }
       onManifestUpdate(nextManifest);
       setSyncState("idle");
       onAnnounce(
