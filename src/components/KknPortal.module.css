@@ -2919,3 +2919,51 @@
   gap: 12px;
 }
 
+.syncSetupDetails {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.syncSetupSummary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--foreground);
+  cursor: pointer;
+  list-style: none;
+}
+
+.syncSetupSummary::-webkit-details-marker {
+  display: none;
+}
+
+.syncSetupBody {
+  margin-top: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--background);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.syncSetupSteps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+.syncSetupFeedback {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--accent-green);
+}

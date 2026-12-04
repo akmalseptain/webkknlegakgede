@@ -14,6 +14,14 @@ import type {
 
 export type SqliteDbStatus = "loading" | "ready" | "error";
 
+export type TombstoneTable =
+  | "courses"
+  | "drafts"
+  | "weighLogs"
+  | "residents"
+  | "attendanceRecords"
+  | "reportMaterials";
+
 export interface SqliteTablesSnapshot {
   courses: CourseScheduleItem[];
   drafts: LocalScheduleDraft[];
@@ -21,6 +29,7 @@ export interface SqliteTablesSnapshot {
   residents: ResidentRecord[];
   attendanceRecords: AttendanceBackupRecord[];
   reportMaterials: ReportMaterialItem[];
+  tombstones?: Partial<Record<TombstoneTable, Record<string, string>>>;
 }
 
 export interface MergeSummary {
@@ -82,12 +91,29 @@ CREATE TABLE IF NOT EXISTS report_materials (
   status TEXT NOT NULL,
   summary TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sync_tombstones (
+  table_name TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  deleted_at_iso TEXT NOT NULL,
+  PRIMARY KEY (table_name, record_id)
+);
 `;
+
+export type CloudPushEvent = "syncing" | "synced" | "error";
+type CloudPushListener = (
+  event: CloudPushEvent,
+  mergedSnapshot?: SqliteTablesSnapshot
+) => void;
 
 let sqlJsStaticPromise: Promise<SqlJsStatic> | null = null;
 let activeDb: SqlJsDatabase | null = null;
 let initPromise: Promise<SqliteTablesSnapshot> | null = null;
 const pendingOps: ((db: SqlJsDatabase) => void)[] = [];
+let cloudPushListener: CloudPushListener | null = null;
+
+export function setCloudPushListener(listener: CloudPushListener | null): void {
+  cloudPushListener = listener;
+}
 
 function getBasePath(): string {
   return process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -696,29 +722,110 @@ export function mergeAttendanceRecordsIntoDb(
   return { added, updated };
 }
 
+const SQL_TABLE_BY_KEY: Record<TombstoneTable, string> = {
+  courses: "courses",
+  drafts: "schedule_drafts",
+  weighLogs: "weigh_logs",
+  residents: "residents",
+  attendanceRecords: "attendance_sessions",
+  reportMaterials: "report_materials",
+};
+
+function readDeletedIdsByTable(db: SqlJsDatabase): Record<TombstoneTable, string[]> {
+  ensureSchema(db);
+  const out: Record<TombstoneTable, string[]> = {
+    courses: [],
+    drafts: [],
+    weighLogs: [],
+    residents: [],
+    attendanceRecords: [],
+    reportMaterials: [],
+  };
+  const rows =
+    db.exec("SELECT table_name, record_id FROM sync_tombstones")[0]?.values ?? [];
+  for (const row of rows) {
+    const t = String(row[0] ?? "") as TombstoneTable;
+    const id = String(row[1] ?? "");
+    if (t in out && id) {
+      out[t].push(id);
+    }
+  }
+  return out;
+}
+
 function mergeJsonSnapshotIntoDb(
   targetDb: SqlJsDatabase,
   remote: Partial<SqliteTablesSnapshot>
 ): MergeSummary {
+  ensureSchema(targetDb);
   let added = 0;
   let updated = 0;
 
-  if (Array.isArray(remote.attendanceRecords)) {
-    const res = mergeAttendanceRecordsIntoDb(targetDb, remote.attendanceRecords);
-    added += res.added;
-    updated += res.updated;
+  const tombstoned = new Map<TombstoneTable, Set<string>>();
+  for (const key of Object.keys(SQL_TABLE_BY_KEY) as TombstoneTable[]) {
+    tombstoned.set(key, new Set());
+  }
+  const localTombRows =
+    targetDb.exec("SELECT table_name, record_id FROM sync_tombstones")[0]
+      ?.values ?? [];
+  for (const row of localTombRows) {
+    const t = String(row[0] ?? "") as TombstoneTable;
+    const id = String(row[1] ?? "");
+    tombstoned.get(t)?.add(id);
   }
 
   targetDb.run("BEGIN TRANSACTION");
   try {
+    if (remote.tombstones) {
+      for (const table of Object.keys(SQL_TABLE_BY_KEY) as TombstoneTable[]) {
+        const remoteMap = remote.tombstones[table];
+        if (!remoteMap || typeof remoteMap !== "object") continue;
+        const sqlTable = SQL_TABLE_BY_KEY[table];
+        const set = tombstoned.get(table);
+        for (const [id, ts] of Object.entries(remoteMap)) {
+          if (!id) continue;
+          set?.add(id);
+          targetDb.run(
+            `INSERT OR REPLACE INTO sync_tombstones (table_name, record_id, deleted_at_iso)
+             VALUES (?, ?, ?)`,
+            [table, id, String(ts || new Date().toISOString())]
+          );
+          const beforeRes = targetDb.exec(
+            `SELECT COUNT(*) FROM ${sqlTable} WHERE id=?`,
+            [id]
+          );
+          const count = Number(beforeRes[0]?.values[0]?.[0] ?? 0);
+          if (count > 0) {
+            targetDb.run(`DELETE FROM ${sqlTable} WHERE id=?`, [id]);
+            updated += 1;
+          }
+        }
+      }
+    }
+
     if (Array.isArray(remote.courses)) {
-      const existing = new Set(
-        (targetDb.exec("SELECT id FROM courses")[0]?.values ?? []).map((r) =>
-          String(r[0])
-        )
-      );
+      const dead = tombstoned.get("courses");
+      const existing = new Map<string, string>();
+      for (const r of targetDb.exec(
+        "SELECT id, member_id, day, start_time, end_time, course_name, mode FROM courses"
+      )[0]?.values ?? []) {
+        existing.set(
+          String(r[0]),
+          JSON.stringify([r[1], r[2], r[3], r[4], r[5], r[6]])
+        );
+      }
       for (const c of remote.courses) {
-        if (!c?.id) continue;
+        if (!c?.id || dead?.has(c.id)) continue;
+        const nextSig = JSON.stringify([
+          c.memberId,
+          c.day,
+          c.startTime,
+          c.endTime,
+          c.courseName,
+          c.mode,
+        ]);
+        const prevSig = existing.get(c.id);
+        if (prevSig === nextSig) continue;
         targetDb.run(
           `INSERT INTO courses (id, member_id, day, start_time, end_time, course_name, mode)
            VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -728,18 +835,33 @@ function mergeJsonSnapshotIntoDb(
              course_name=excluded.course_name, mode=excluded.mode`,
           [c.id, c.memberId, c.day, c.startTime, c.endTime, c.courseName, c.mode]
         );
-        if (existing.has(c.id)) updated += 1;
+        if (prevSig !== undefined) updated += 1;
         else added += 1;
       }
     }
+
     if (Array.isArray(remote.weighLogs)) {
-      const existing = new Set(
-        (targetDb.exec("SELECT id FROM weigh_logs")[0]?.values ?? []).map((r) =>
-          String(r[0])
-        )
-      );
+      const dead = tombstoned.get("weighLogs");
+      const existing = new Map<string, string>();
+      for (const r of targetDb.exec(
+        "SELECT id, date_iso, rw, category, weight_kg, note FROM weigh_logs"
+      )[0]?.values ?? []) {
+        existing.set(
+          String(r[0]),
+          JSON.stringify([r[1], r[2], r[3], Number(r[4] ?? 0), r[5]])
+        );
+      }
       for (const w of remote.weighLogs) {
-        if (!w?.id) continue;
+        if (!w?.id || dead?.has(w.id)) continue;
+        const nextSig = JSON.stringify([
+          w.dateIso,
+          w.rw,
+          w.category,
+          Number(w.weightKg ?? 0),
+          w.note,
+        ]);
+        const prevSig = existing.get(w.id);
+        if (prevSig === nextSig) continue;
         targetDb.run(
           `INSERT INTO weigh_logs (id, date_iso, rw, category, weight_kg, note)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -748,38 +870,69 @@ function mergeJsonSnapshotIntoDb(
              weight_kg=excluded.weight_kg, note=excluded.note`,
           [w.id, w.dateIso, w.rw, w.category, w.weightKg, w.note]
         );
-        if (existing.has(w.id)) updated += 1;
+        if (prevSig !== undefined) updated += 1;
         else added += 1;
       }
     }
+
     if (Array.isArray(remote.residents)) {
-      const existing = new Set(
-        (targetDb.exec("SELECT id FROM residents")[0]?.values ?? []).map((r) =>
-          String(r[0])
-        )
-      );
+      const dead = tombstoned.get("residents");
+      const existing = new Map<string, string>();
+      for (const r of targetDb.exec(
+        "SELECT id, household_head, rw, rt, waste_program_joined, note FROM residents"
+      )[0]?.values ?? []) {
+        existing.set(
+          String(r[0]),
+          JSON.stringify([r[1], r[2], r[3], Number(r[4] ?? 0), r[5]])
+        );
+      }
       for (const r of remote.residents) {
-        if (!r?.id) continue;
+        if (!r?.id || dead?.has(r.id)) continue;
+        const joinedNum = r.wasteProgramJoined ? 1 : 0;
+        const nextSig = JSON.stringify([
+          r.householdHead,
+          r.rw,
+          r.rt,
+          joinedNum,
+          r.note,
+        ]);
+        const prevSig = existing.get(r.id);
+        if (prevSig === nextSig) continue;
         targetDb.run(
           `INSERT INTO residents (id, household_head, rw, rt, waste_program_joined, note)
            VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              household_head=excluded.household_head, rw=excluded.rw, rt=excluded.rt,
              waste_program_joined=excluded.waste_program_joined, note=excluded.note`,
-          [r.id, r.householdHead, r.rw, r.rt, r.wasteProgramJoined ? 1 : 0, r.note]
+          [r.id, r.householdHead, r.rw, r.rt, joinedNum, r.note]
         );
-        if (existing.has(r.id)) updated += 1;
+        if (prevSig !== undefined) updated += 1;
         else added += 1;
       }
     }
+
     if (Array.isArray(remote.reportMaterials)) {
-      const existing = new Set(
-        (targetDb.exec("SELECT id FROM report_materials")[0]?.values ?? []).map(
-          (r) => String(r[0])
-        )
-      );
+      const dead = tombstoned.get("reportMaterials");
+      const existing = new Map<string, string>();
+      for (const r of targetDb.exec(
+        "SELECT id, title, category, rw, status, summary FROM report_materials"
+      )[0]?.values ?? []) {
+        existing.set(
+          String(r[0]),
+          JSON.stringify([r[1], r[2], r[3], r[4], r[5]])
+        );
+      }
       for (const m of remote.reportMaterials) {
-        if (!m?.id) continue;
+        if (!m?.id || dead?.has(m.id)) continue;
+        const nextSig = JSON.stringify([
+          m.title,
+          m.category,
+          m.rw,
+          m.status,
+          m.summary,
+        ]);
+        const prevSig = existing.get(m.id);
+        if (prevSig === nextSig) continue;
         targetDb.run(
           `INSERT INTO report_materials (id, title, category, rw, status, summary)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -788,18 +941,33 @@ function mergeJsonSnapshotIntoDb(
              rw=excluded.rw, status=excluded.status, summary=excluded.summary`,
           [m.id, m.title, m.category, m.rw, m.status, m.summary]
         );
-        if (existing.has(m.id)) updated += 1;
+        if (prevSig !== undefined) updated += 1;
         else added += 1;
       }
     }
+
     if (Array.isArray(remote.drafts)) {
-      const existing = new Set(
-        (targetDb.exec("SELECT id FROM schedule_drafts")[0]?.values ?? []).map(
-          (r) => String(r[0])
-        )
-      );
+      const dead = tombstoned.get("drafts");
+      const existing = new Map<string, string>();
+      for (const r of targetDb.exec(
+        "SELECT id, title, rw, day_time, location, pic FROM schedule_drafts"
+      )[0]?.values ?? []) {
+        existing.set(
+          String(r[0]),
+          JSON.stringify([r[1], r[2], r[3], r[4], r[5]])
+        );
+      }
       for (const d of remote.drafts) {
-        if (!d?.id) continue;
+        if (!d?.id || dead?.has(d.id)) continue;
+        const nextSig = JSON.stringify([
+          d.title,
+          d.rw,
+          d.dayTime,
+          d.location,
+          d.pic,
+        ]);
+        const prevSig = existing.get(d.id);
+        if (prevSig === nextSig) continue;
         targetDb.run(
           `INSERT INTO schedule_drafts (id, title, rw, day_time, location, pic)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -808,14 +976,27 @@ function mergeJsonSnapshotIntoDb(
              location=excluded.location, pic=excluded.pic`,
           [d.id, d.title, d.rw, d.dayTime, d.location, d.pic]
         );
-        if (existing.has(d.id)) updated += 1;
+        if (prevSig !== undefined) updated += 1;
         else added += 1;
       }
     }
+
     targetDb.run("COMMIT");
   } catch (err) {
     targetDb.run("ROLLBACK");
     throw err;
+  }
+
+  if (Array.isArray(remote.attendanceRecords)) {
+    const deadAtt = tombstoned.get("attendanceRecords");
+    const filteredAtt = remote.attendanceRecords.filter(
+      (a) => a?.id && !deadAtt?.has(a.id)
+    );
+    const res = mergeAttendanceRecordsIntoDb(targetDb, filteredAtt, {
+      preserveNewerLocal: true,
+    });
+    added += res.added;
+    updated += res.updated;
   }
 
   return { added, updated };
@@ -825,9 +1006,13 @@ async function fetchRemoteCloudSnapshotSafe(): Promise<Partial<SqliteTablesSnaps
   const url = getCloudSyncUrl();
   if (!url) return null;
   try {
-    const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}ts=${Date.now()}`, {
-      cache: "no-store",
-    });
+    const res = await fetch(
+      `${url}${url.includes("?") ? "&" : "?"}ts=${Date.now()}`,
+      {
+        cache: "no-store",
+        redirect: "follow",
+      }
+    );
     if (!res.ok) return null;
     return (await res.json()) as Partial<SqliteTablesSnapshot>;
   } catch {
@@ -835,18 +1020,61 @@ async function fetchRemoteCloudSnapshotSafe(): Promise<Partial<SqliteTablesSnaps
   }
 }
 
+export async function syncCloudEndpointSnapshot(): Promise<{
+  snapshot: SqliteTablesSnapshot;
+  summary: MergeSummary;
+} | null> {
+  if (!activeDb || !hasCloudSyncEndpoint()) return null;
+  const remoteSnapshot = await fetchRemoteCloudSnapshotSafe();
+  if (!remoteSnapshot) return null;
+  const summary = mergeJsonSnapshotIntoDb(activeDb, remoteSnapshot);
+  if (summary.added > 0 || summary.updated > 0) {
+    await writeIdbSnapshot(activeDb.export());
+  }
+  return {
+    snapshot: readTablesFromDb(activeDb),
+    summary,
+  };
+}
+
 async function pushCloudSnapshotSafe(db: SqlJsDatabase): Promise<void> {
   const url = getCloudSyncUrl();
   if (!url) return;
+  cloudPushListener?.("syncing");
   try {
-    const snapshot = readTablesFromDb(db);
-    await fetch(url, {
+    const payload = {
+      ...readTablesFromDb(db),
+      deletedIds: readDeletedIdsByTable(db),
+    };
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(snapshot),
+      body: JSON.stringify(payload),
+      redirect: "follow",
     });
+    if (!res.ok) {
+      cloudPushListener?.("error");
+      return;
+    }
+    try {
+      const parsed = (await res.json()) as {
+        ok?: boolean;
+        snapshot?: Partial<SqliteTablesSnapshot>;
+      };
+      if (parsed?.snapshot && activeDb) {
+        const diff = mergeJsonSnapshotIntoDb(activeDb, parsed.snapshot);
+        if (diff.added > 0 || diff.updated > 0) {
+          await writeIdbSnapshot(activeDb.export());
+        }
+        cloudPushListener?.("synced", readTablesFromDb(activeDb));
+        return;
+      }
+    } catch {
+      // Response acknowledged cleanly even if body could not be parsed.
+    }
+    cloudPushListener?.("synced");
   } catch {
-    // Keep local SQLite responsive offline if remote endpoint fails temporarily.
+    cloudPushListener?.("error");
   }
 }
 
@@ -1013,13 +1241,41 @@ export async function mergeAttendanceRowsIntoActiveSqlite(
   };
 }
 
-export function runSqliteMutation(mutator: (db: SqlJsDatabase) => void): void {
+export function runSqliteMutation(
+  mutator: (db: SqlJsDatabase) => void,
+  syncHint?: {
+    deleted?: { table: TombstoneTable; id: string };
+    upserted?: { table: TombstoneTable; id: string };
+  }
+): void {
+  const apply = (db: SqlJsDatabase) => {
+    ensureSchema(db);
+    mutator(db);
+    if (syncHint?.deleted) {
+      db.run(
+        `INSERT OR REPLACE INTO sync_tombstones (table_name, record_id, deleted_at_iso)
+         VALUES (?, ?, ?)`,
+        [
+          syncHint.deleted.table,
+          syncHint.deleted.id,
+          new Date().toISOString(),
+        ]
+      );
+    }
+    if (syncHint?.upserted) {
+      db.run(
+        "DELETE FROM sync_tombstones WHERE table_name=? AND record_id=?",
+        [syncHint.upserted.table, syncHint.upserted.id]
+      );
+    }
+  };
+
   if (!activeDb) {
-    pendingOps.push(mutator);
+    pendingOps.push(apply);
     return;
   }
   try {
-    mutator(activeDb);
+    apply(activeDb);
     void writeIdbSnapshot(activeDb.export());
     void pushCloudSnapshotSafe(activeDb);
   } catch {

@@ -14,8 +14,10 @@ import {
   type MergeSummary,
   mergeSqliteFileBytes,
   runSqliteMutation,
+  setCloudPushListener,
   type SqliteDbStatus,
   type SqliteTablesSnapshot,
+  syncCloudEndpointSnapshot,
   syncStaticSqliteFromServer,
 } from "./sqlite-db";
 
@@ -266,7 +268,7 @@ async function fetchOnlineSheetCsvRowsSafe(): Promise<{
 
 function getReadyModeNote(): string {
   if (hasCloudSyncEndpoint()) {
-    return "Spreadsheet Online (presensi-kkn03) + Sinkron Otomatis aktif: form & tabel CSV langsung terlihat di semua perangkat.";
+    return "Integrasi 2 Arah Web <-> Spreadsheet Online (presensi-kkn03) aktif: Simpan, Edit, & Hapus langsung tersimpan dan terlihat di semua perangkat.";
   }
   if (onlineSheetConnected) {
     return "Spreadsheet Online (presensi-kkn03) & SQLite Statis aktif: tabel 1 CSV menarik pembaruan dari spreadsheet bersama setiap 30 detik.";
@@ -281,6 +283,23 @@ export async function initPortalSqlite(): Promise<void> {
   sqliteNote =
     "Memuat SQLite statis (kkn03.sqlite) & Spreadsheet Online (presensi-kkn03)...";
   notifyListeners();
+
+  setCloudPushListener((event, mergedSnapshot) => {
+    if (mergedSnapshot) {
+      applySnapshot(mergedSnapshot);
+    }
+    if (event === "syncing") {
+      sqliteNote =
+        "Mengirim pembaruan web ke Spreadsheet Online (presensi-kkn03)...";
+    } else if (event === "synced") {
+      sqliteNote =
+        "Tersinkron ke Spreadsheet Online (presensi-kkn03): semua perangkat melihat versi terbaru.";
+    } else if (event === "error") {
+      sqliteNote =
+        "Tersimpan di perangkat ini; pengiriman ke Spreadsheet Online tertunda (cek koneksi lalu tekan Sinkron DB Statis).";
+    }
+    notifyListeners();
+  });
 
   try {
     let snapshot = await initializeStaticSqlite();
@@ -313,27 +332,45 @@ export async function pollOnlineSpreadsheetUpdates(): Promise<MergeSummary> {
   if (typeof window === "undefined") return { added: 0, updated: 0 };
   if (sqliteStatus !== "ready") return { added: 0, updated: 0 };
 
-  const onlineSheet = await fetchOnlineSheetCsvRowsSafe();
-  if (!onlineSheet.reachable) {
-    return { added: 0, updated: 0 };
-  }
-  const wasConnected = onlineSheetConnected;
-  onlineSheetConnected = true;
+  let totalAdded = 0;
+  let totalUpdated = 0;
 
-  if (onlineSheet.rows.length > 0) {
-    const merged = await mergeAttendanceRowsIntoActiveSqlite(onlineSheet.rows, {
-      preserveNewerLocal: true,
-      skipCloudPush: true,
-    });
-    if (merged.summary.added > 0 || merged.summary.updated > 0) {
-      applySnapshot(merged.snapshot);
-      sqliteNote = `Sinkron Spreadsheet Online: ${merged.summary.added} ditambah, ${merged.summary.updated} diperbarui.`;
-      notifyListeners();
-      return merged.summary;
+  if (hasCloudSyncEndpoint()) {
+    const remoteRes = await syncCloudEndpointSnapshot();
+    if (
+      remoteRes &&
+      (remoteRes.summary.added > 0 || remoteRes.summary.updated > 0)
+    ) {
+      applySnapshot(remoteRes.snapshot);
+      totalAdded += remoteRes.summary.added;
+      totalUpdated += remoteRes.summary.updated;
     }
   }
 
-  if (!wasConnected) {
+  const onlineSheet = await fetchOnlineSheetCsvRowsSafe();
+  const wasConnected = onlineSheetConnected;
+  if (onlineSheet.reachable) {
+    onlineSheetConnected = true;
+    if (onlineSheet.rows.length > 0) {
+      const merged = await mergeAttendanceRowsIntoActiveSqlite(onlineSheet.rows, {
+        preserveNewerLocal: true,
+        skipCloudPush: true,
+      });
+      if (merged.summary.added > 0 || merged.summary.updated > 0) {
+        applySnapshot(merged.snapshot);
+        totalAdded += merged.summary.added;
+        totalUpdated += merged.summary.updated;
+      }
+    }
+  }
+
+  if (totalAdded > 0 || totalUpdated > 0) {
+    sqliteNote = `Sinkron Spreadsheet Online: ${totalAdded} ditambah, ${totalUpdated} diperbarui.`;
+    notifyListeners();
+    return { added: totalAdded, updated: totalUpdated };
+  }
+
+  if (!wasConnected && onlineSheetConnected) {
     sqliteNote = getReadyModeNote();
     notifyListeners();
   }
@@ -439,24 +476,30 @@ export const getDraftsServerSnapshot = () => EMPTY_DRAFTS;
 
 export function addScheduleDraft(item: LocalScheduleDraft) {
   draftsCache = [item, ...draftsCache.filter((d) => d.id !== item.id)];
-  runSqliteMutation((db) => {
-    db.run(
-      `INSERT INTO schedule_drafts (id, title, rw, day_time, location, pic)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         title=excluded.title, rw=excluded.rw, day_time=excluded.day_time,
-         location=excluded.location, pic=excluded.pic`,
-      [item.id, item.title, item.rw, item.dayTime, item.location, item.pic]
-    );
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run(
+        `INSERT INTO schedule_drafts (id, title, rw, day_time, location, pic)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           title=excluded.title, rw=excluded.rw, day_time=excluded.day_time,
+           location=excluded.location, pic=excluded.pic`,
+        [item.id, item.title, item.rw, item.dayTime, item.location, item.pic]
+      );
+    },
+    { upserted: { table: "drafts", id: item.id } }
+  );
   notifyListeners();
 }
 
 export function removeScheduleDraft(id: string) {
   draftsCache = draftsCache.filter((item) => item.id !== id);
-  runSqliteMutation((db) => {
-    db.run("DELETE FROM schedule_drafts WHERE id=?", [id]);
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run("DELETE FROM schedule_drafts WHERE id=?", [id]);
+    },
+    { deleted: { table: "drafts", id } }
+  );
   notifyListeners();
 }
 
@@ -465,33 +508,39 @@ export const getCoursesServerSnapshot = () => EMPTY_COURSES;
 
 export function addCourseSchedule(item: CourseScheduleItem) {
   coursesCache = [item, ...coursesCache.filter((c) => c.id !== item.id)];
-  runSqliteMutation((db) => {
-    db.run(
-      `INSERT INTO courses (id, member_id, day, start_time, end_time, course_name, mode)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         member_id=excluded.member_id, day=excluded.day,
-         start_time=excluded.start_time, end_time=excluded.end_time,
-         course_name=excluded.course_name, mode=excluded.mode`,
-      [
-        item.id,
-        item.memberId,
-        item.day,
-        item.startTime,
-        item.endTime,
-        item.courseName,
-        item.mode,
-      ]
-    );
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run(
+        `INSERT INTO courses (id, member_id, day, start_time, end_time, course_name, mode)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           member_id=excluded.member_id, day=excluded.day,
+           start_time=excluded.start_time, end_time=excluded.end_time,
+           course_name=excluded.course_name, mode=excluded.mode`,
+        [
+          item.id,
+          item.memberId,
+          item.day,
+          item.startTime,
+          item.endTime,
+          item.courseName,
+          item.mode,
+        ]
+      );
+    },
+    { upserted: { table: "courses", id: item.id } }
+  );
   notifyListeners();
 }
 
 export function removeCourseSchedule(id: string) {
   coursesCache = coursesCache.filter((item) => item.id !== id);
-  runSqliteMutation((db) => {
-    db.run("DELETE FROM courses WHERE id=?", [id]);
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run("DELETE FROM courses WHERE id=?", [id]);
+    },
+    { deleted: { table: "courses", id } }
+  );
   notifyListeners();
 }
 
@@ -500,24 +549,30 @@ export const getWeighLogsServerSnapshot = () => EMPTY_WEIGH;
 
 export function addWeighLog(item: WasteWeighLog) {
   weighLogsCache = [item, ...weighLogsCache.filter((w) => w.id !== item.id)];
-  runSqliteMutation((db) => {
-    db.run(
-      `INSERT INTO weigh_logs (id, date_iso, rw, category, weight_kg, note)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         date_iso=excluded.date_iso, rw=excluded.rw,
-         category=excluded.category, weight_kg=excluded.weight_kg, note=excluded.note`,
-      [item.id, item.dateIso, item.rw, item.category, item.weightKg, item.note]
-    );
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run(
+        `INSERT INTO weigh_logs (id, date_iso, rw, category, weight_kg, note)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           date_iso=excluded.date_iso, rw=excluded.rw,
+           category=excluded.category, weight_kg=excluded.weight_kg, note=excluded.note`,
+        [item.id, item.dateIso, item.rw, item.category, item.weightKg, item.note]
+      );
+    },
+    { upserted: { table: "weighLogs", id: item.id } }
+  );
   notifyListeners();
 }
 
 export function removeWeighLog(id: string) {
   weighLogsCache = weighLogsCache.filter((item) => item.id !== id);
-  runSqliteMutation((db) => {
-    db.run("DELETE FROM weigh_logs WHERE id=?", [id]);
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run("DELETE FROM weigh_logs WHERE id=?", [id]);
+    },
+    { deleted: { table: "weighLogs", id } }
+  );
   notifyListeners();
 }
 
@@ -526,31 +581,37 @@ export const getResidentsServerSnapshot = () => EMPTY_RESIDENTS;
 
 export function addResidentRecord(item: ResidentRecord) {
   residentsCache = [item, ...residentsCache.filter((r) => r.id !== item.id)];
-  runSqliteMutation((db) => {
-    db.run(
-      `INSERT INTO residents (id, household_head, rw, rt, waste_program_joined, note)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         household_head=excluded.household_head, rw=excluded.rw, rt=excluded.rt,
-         waste_program_joined=excluded.waste_program_joined, note=excluded.note`,
-      [
-        item.id,
-        item.householdHead,
-        item.rw,
-        item.rt,
-        item.wasteProgramJoined ? 1 : 0,
-        item.note,
-      ]
-    );
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run(
+        `INSERT INTO residents (id, household_head, rw, rt, waste_program_joined, note)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           household_head=excluded.household_head, rw=excluded.rw, rt=excluded.rt,
+           waste_program_joined=excluded.waste_program_joined, note=excluded.note`,
+        [
+          item.id,
+          item.householdHead,
+          item.rw,
+          item.rt,
+          item.wasteProgramJoined ? 1 : 0,
+          item.note,
+        ]
+      );
+    },
+    { upserted: { table: "residents", id: item.id } }
+  );
   notifyListeners();
 }
 
 export function removeResidentRecord(id: string) {
   residentsCache = residentsCache.filter((item) => item.id !== id);
-  runSqliteMutation((db) => {
-    db.run("DELETE FROM residents WHERE id=?", [id]);
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run("DELETE FROM residents WHERE id=?", [id]);
+    },
+    { deleted: { table: "residents", id } }
+  );
   notifyListeners();
 }
 
@@ -583,34 +644,40 @@ export function upsertAttendanceBackup(record: AttendanceBackupRecord) {
   }
   attendanceCache = next.sort((a, b) => b.dateIso.localeCompare(a.dateIso));
 
-  runSqliteMutation((db) => {
-    db.run(
-      `INSERT INTO attendance_sessions (id, date_iso, activity, recorded_by, updated_at_iso, entries_json)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         date_iso=excluded.date_iso,
-         activity=excluded.activity,
-         recorded_by=excluded.recorded_by,
-         updated_at_iso=excluded.updated_at_iso,
-         entries_json=excluded.entries_json`,
-      [
-        targetRecord.id,
-        targetRecord.dateIso,
-        targetRecord.activity,
-        targetRecord.recordedBy,
-        targetRecord.updatedAtIso ?? new Date().toISOString(),
-        JSON.stringify(targetRecord.entries),
-      ]
-    );
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run(
+        `INSERT INTO attendance_sessions (id, date_iso, activity, recorded_by, updated_at_iso, entries_json)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           date_iso=excluded.date_iso,
+           activity=excluded.activity,
+           recorded_by=excluded.recorded_by,
+           updated_at_iso=excluded.updated_at_iso,
+           entries_json=excluded.entries_json`,
+        [
+          targetRecord.id,
+          targetRecord.dateIso,
+          targetRecord.activity,
+          targetRecord.recordedBy,
+          targetRecord.updatedAtIso ?? new Date().toISOString(),
+          JSON.stringify(targetRecord.entries),
+        ]
+      );
+    },
+    { upserted: { table: "attendanceRecords", id: targetRecord.id } }
+  );
   notifyListeners();
 }
 
 export function removeAttendanceBackup(id: string) {
   attendanceCache = attendanceCache.filter((item) => item.id !== id);
-  runSqliteMutation((db) => {
-    db.run("DELETE FROM attendance_sessions WHERE id=?", [id]);
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run("DELETE FROM attendance_sessions WHERE id=?", [id]);
+    },
+    { deleted: { table: "attendanceRecords", id } }
+  );
   notifyListeners();
 }
 
@@ -771,16 +838,19 @@ export function addReportMaterial(item: ReportMaterialItem) {
     item,
     ...reportMaterialsCache.filter((r) => r.id !== item.id),
   ];
-  runSqliteMutation((db) => {
-    db.run(
-      `INSERT INTO report_materials (id, title, category, rw, status, summary)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         title=excluded.title, category=excluded.category,
-         rw=excluded.rw, status=excluded.status, summary=excluded.summary`,
-      [item.id, item.title, item.category, item.rw, item.status, item.summary]
-    );
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run(
+        `INSERT INTO report_materials (id, title, category, rw, status, summary)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           title=excluded.title, category=excluded.category,
+           rw=excluded.rw, status=excluded.status, summary=excluded.summary`,
+        [item.id, item.title, item.category, item.rw, item.status, item.summary]
+      );
+    },
+    { upserted: { table: "reportMaterials", id: item.id } }
+  );
   notifyListeners();
 }
 
@@ -804,9 +874,12 @@ export function updateReportMaterials(
 
 export function removeReportMaterial(id: string) {
   reportMaterialsCache = reportMaterialsCache.filter((item) => item.id !== id);
-  runSqliteMutation((db) => {
-    db.run("DELETE FROM report_materials WHERE id=?", [id]);
-  });
+  runSqliteMutation(
+    (db) => {
+      db.run("DELETE FROM report_materials WHERE id=?", [id]);
+    },
+    { deleted: { table: "reportMaterials", id } }
+  );
   notifyListeners();
 }
 

@@ -37,6 +37,7 @@ import {
   getSqliteStatusSnapshot,
   getWeighLogsServerSnapshot,
   getWeighLogsSnapshot,
+  hasCloudSyncEndpoint,
   initPortalSqlite,
   mergePortalUploadedFile,
   overwriteLocalCsvFile,
@@ -118,6 +119,9 @@ export function FieldOperationsHub({
   const [sqliteActionError, setSqliteActionError] = useState<string | null>(
     null
   );
+  const [appsScriptCopyFeedback, setAppsScriptCopyFeedback] = useState<
+    string | null
+  >(null);
   const sqliteUploadInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -384,6 +388,41 @@ export function FieldOperationsHub({
     onAnnounce("File database SQLite statis kkn03.sqlite berhasil diunduh.");
   }
 
+  async function handleCopyAppsScript() {
+    setAppsScriptCopyFeedback(null);
+    try {
+      const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+      const res = await fetch(`${basePath}/kkn03-sync.gs`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new Error("File kkn03-sync.gs tidak ditemukan.");
+      }
+      const scriptText = await res.text();
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(scriptText);
+          setAppsScriptCopyFeedback(
+            "Kode Apps Script disalin ke clipboard. Tempel di Ekstensi -> Apps Script lalu Deploy -> Web App (Anyone)."
+          );
+          onAnnounce("Kode Apps Script disalin ke clipboard.");
+          return;
+        } catch {
+          // Fall back to direct .gs file download when clipboard permission is restricted.
+        }
+      }
+      downloadTextFile("kkn03-sync.gs", scriptText, "text/plain;charset=utf-8");
+      setAppsScriptCopyFeedback(
+        "File kkn03-sync.gs diunduh. Buka file lalu tempel isinya ke Ekstensi -> Apps Script."
+      );
+      onAnnounce("File kkn03-sync.gs diunduh.");
+    } catch {
+      setAppsScriptCopyFeedback(
+        "Gagal mengambil kkn03-sync.gs; gunakan file apps-script/kkn03-sync.gs dari repositori."
+      );
+    }
+  }
+
   // --- Module 4 handlers (Backup Presensi in SQLite Statis) ---
   function handleMarkAllPresent() {
     setPresensiStatuses(
@@ -648,6 +687,57 @@ export function FieldOperationsHub({
             <p role="alert" className={styles.errorText}>
               {sqliteActionError}
             </p>
+          )}
+
+          {!hasCloudSyncEndpoint() && (
+            <details className={styles.syncSetupDetails}>
+              <summary className={styles.syncSetupSummary}>
+                Aktifkan Update Otomatis Web ke Spreadsheet Online (Setup 1x Admin)
+              </summary>
+              <div className={styles.syncSetupBody}>
+                <ol className={styles.syncSetupSteps}>
+                  <li>
+                    Buka Spreadsheet Online presensi-kkn03 lalu pilih menu{" "}
+                    <strong>Ekstensi &rarr; Apps Script</strong>.
+                  </li>
+                  <li>
+                    Tekan <strong>Salin Kode Apps Script</strong> di bawah, tempel
+                    ke editor menggantikan kode lama, lalu klik{" "}
+                    <strong>Deploy &rarr; New deployment &rarr; Web app</strong>{" "}
+                    (<code>Execute as: Me</code>, <code>Who has access: Anyone</code>).
+                  </li>
+                  <li>
+                    Kirim URL <code>/exec</code> hasil Deploy tersebut di chat
+                    atau simpan ke variabel GitHub Actions{" "}
+                    <code>NEXT_PUBLIC_SYNC_API_URL</code> agar setiap klik Simpan,
+                    Edit, dan Hapus di web otomatis masuk ke Spreadsheet Online di
+                    semua perangkat.
+                  </li>
+                </ol>
+                <div className={styles.actionRowWrap}>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={handleCopyAppsScript}
+                  >
+                    Salin Kode Apps Script
+                  </button>
+                  <a
+                    href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/kkn03-sync.gs`}
+                    download="kkn03-sync.gs"
+                    className={styles.secondaryBtn}
+                    style={{ textDecoration: "none" }}
+                  >
+                    Unduh File kkn03-sync.gs
+                  </a>
+                </div>
+                {appsScriptCopyFeedback && (
+                  <p className={styles.syncSetupFeedback}>
+                    {appsScriptCopyFeedback}
+                  </p>
+                )}
+              </div>
+            </details>
           )}
         </div>
 
