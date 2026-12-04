@@ -249,6 +249,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: "ikram",
     name: "Ikram",
     initials: "IK",
+    instagram: "ikram_fy",
     primaryRole: "Humas (Hubungan Masyarakat)",
     categories: ["media-humas"],
     summary:

@@ -10,6 +10,7 @@ import {
   InstagramIcon,
 } from "./Icons";
 import styles from "./KknPortal.module.css";
+import { PixelMemberAvatar } from "./PixelMemberAvatar";
 
 interface MemberModalProps {
   member: TeamMember | null;
@@ -31,6 +32,7 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
 
   if (!member) return null;
 
+  const isLeader = member.id === "revan" || member.id === "abdul";
   const isPdd = member.id === "reza";
   const isSekretaris = member.primaryRole === "Sekretaris";
   const folderTarget = isPdd
@@ -52,21 +54,15 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="member-modal-title"
-        className={styles.modalDialog}
+        className={`${styles.modalDialog} ${styles.modalDialogPixel}`}
       >
-        <div className={styles.modalHeader}>
-          <div className={styles.memberTop}>
-            <span className={styles.monogram} aria-hidden="true">
-              {member.initials}
+        <div className={styles.pixelModalBar}>
+          <div className={styles.pixelModalTitleWrap}>
+            <span className={styles.pixelSquareAccent} aria-hidden="true" />
+            <span className={styles.pixelModalTitleLabel}>
+              PROFIL ANGGOTA · {member.initials}
             </span>
-            <div className={styles.memberIdentity}>
-              <h3 id="member-modal-title" className={styles.memberName}>
-                {member.name}
-              </h3>
-              <p className={styles.memberRole}>{member.primaryRole}</p>
-            </div>
           </div>
-
           <button
             type="button"
             className={styles.iconCloseBtn}
@@ -77,56 +73,74 @@ export function MemberModal({ member, onClose }: MemberModalProps) {
           </button>
         </div>
 
-        {member.secondaryRole && (
-          <div>
-            <span className={styles.roleTag}>
-              Peran ganda: {member.secondaryRole}
-            </span>
+        <div className={styles.pixelModalBody}>
+          <div className={styles.modalHeader}>
+            <div className={styles.memberTop}>
+              <PixelMemberAvatar
+                memberId={member.id}
+                initials={member.initials}
+                isLeader={isLeader}
+                size={64}
+              />
+              <div className={styles.memberIdentity}>
+                <h3 id="member-modal-title" className={styles.memberNameModal}>
+                  {member.name}
+                </h3>
+                <p className={styles.memberRole}>{member.primaryRole}</p>
+              </div>
+            </div>
           </div>
-        )}
 
-        <p className={styles.modalSummaryText}>{member.summary}</p>
+          {member.secondaryRole && (
+            <div>
+              <span className={styles.roleTag}>
+                Peran ganda: {member.secondaryRole}
+              </span>
+            </div>
+          )}
 
-        <div>
-          <p className={styles.matrixLabel}>Alur Koordinasi Utama</p>
-          <ul className={styles.modalCoordList}>
-            {member.coordinationWith.map((partner) => (
-              <li key={partner}>{partner}</li>
-            ))}
-          </ul>
-        </div>
+          <p className={styles.modalSummaryText}>{member.summary}</p>
 
-        <div className={styles.previewActions}>
-          <a
-            href={folderTarget.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.primaryBtn}
-          >
-            <FolderIcon />
-            <span>Buka Folder {folderTarget.name}</span>
-            <ExternalArrowIcon />
-          </a>
-          {member.instagram && (
+          <div>
+            <p className={styles.matrixLabel}>Alur Koordinasi Utama</p>
+            <ul className={styles.modalCoordList}>
+              {member.coordinationWith.map((partner) => (
+                <li key={partner}>{partner}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className={styles.previewActions}>
             <a
-              href={`https://www.instagram.com/${member.instagram}/`}
+              href={folderTarget.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={styles.secondaryBtn}
-              style={{ textDecoration: "none" }}
+              className={styles.primaryBtn}
             >
-              <InstagramIcon />
-              <span>@{member.instagram}</span>
+              <FolderIcon />
+              <span>Buka Folder {folderTarget.name}</span>
               <ExternalArrowIcon />
             </a>
-          )}
-          <button
-            type="button"
-            className={styles.secondaryBtn}
-            onClick={onClose}
-          >
-            Tutup
-          </button>
+            {member.instagram && (
+              <a
+                href={`https://www.instagram.com/${member.instagram}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.instagramLink}
+              >
+                <InstagramIcon />
+                <span>@{member.instagram}</span>
+                <ExternalArrowIcon />
+              </a>
+            )}
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              onClick={onClose}
+            >
+              Tutup
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -13,6 +13,7 @@ import {
   SearchIcon,
 } from "./Icons";
 import styles from "./KknPortal.module.css";
+import { PixelMemberAvatar } from "./PixelMemberAvatar";
 
 type FilterValue = "semua" | RoleCategory;
 
@@ -77,14 +78,12 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
           className={styles.memberCardBodyBtn}
         >
           <div className={styles.memberTop}>
-            <span
-              className={`${styles.monogram} ${
-                isLeaderCard ? "" : styles.monogramAlt
-              }`}
-              aria-hidden="true"
-            >
-              {member.initials}
-            </span>
+            <PixelMemberAvatar
+              memberId={member.id}
+              initials={member.initials}
+              isLeader={isLeaderCard}
+              size={48}
+            />
             <div className={styles.memberIdentity}>
               <span className={styles.memberName}>{member.name}</span>
               <span className={styles.memberRole}>{member.primaryRole}</span>
@@ -137,7 +136,7 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
           </h2>
           <p className={styles.leftSectionSubtitle}>
             Susunan pengurus inti, penanggung jawab RW 08 sampai RW 11, PDD,
-            serta Humas Kelompok 3 dengan avatar inisial tipografis.
+            serta Humas Kelompok 3 dengan kartu profil piksel dan avatar 8-bit.
           </p>
         </div>
 
@@ -167,7 +166,7 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
 
           <div className={styles.searchFieldWrap}>
             <label htmlFor="team-search-input" className={styles.fieldLabel}>
-              Cari nama, jabatan, atau RW
+              Cari nama, jabatan, RW, atau Instagram
             </label>
             <div className={styles.searchInputGroup}>
               <SearchIcon className={styles.searchIcon} />
@@ -176,7 +175,7 @@ export function TeamDirectory({ onSelectMember }: TeamDirectoryProps) {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari: Reza, RW 08, Ketua"
+                placeholder="Cari: Refan, @akmalseptain, RW 08"
                 className={`${styles.textInput} ${styles.searchInput}`}
               />
               {query && (

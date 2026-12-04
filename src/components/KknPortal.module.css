@@ -1409,21 +1409,41 @@
 }
 
 .memberCardShell {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 168px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background-color: color-mix(in srgb, var(--secondary) 88%, transparent);
+  min-height: 172px;
+  border-radius: 2px;
+  border: 2px solid var(--border-interactive);
+  background-color: var(--background);
+  box-shadow: 4px 4px 0 var(--border-interactive);
   overflow: hidden;
-  transition: border-color 0.2s ease, background-color 0.2s ease,
-    box-shadow 0.2s ease;
+  transition: transform 0.16s steps(2, end), border-color 0.16s ease,
+    background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.memberCardShell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--green-accent) 0 8px,
+    transparent 8px 16px
+  );
+  opacity: 0.65;
+  pointer-events: none;
 }
 
 .memberCardShell:hover {
-  border-color: var(--border-interactive);
-  background-color: var(--surface-hover);
+  transform: translate(-2px, -2px);
+  border-color: var(--green-accent);
+  background-color: color-mix(in srgb, var(--secondary) 65%, var(--background));
+  box-shadow: 6px 6px 0 var(--green-accent);
 }
 
 .memberCardBodyBtn {
@@ -1434,7 +1454,7 @@
   justify-content: space-between;
   gap: 14px;
   width: 100%;
-  padding: 22px 22px 14px;
+  padding: 24px 22px 14px;
   border: none;
   background: transparent;
   color: inherit;
@@ -1445,7 +1465,7 @@
 .memberSocialRow {
   display: flex;
   align-items: center;
-  padding: 0 22px 16px;
+  padding: 0 22px 18px;
 }
 
 .instagramLink {
@@ -1454,77 +1474,120 @@
   gap: 6px;
   min-height: 44px;
   padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background-color: var(--background);
+  border-radius: 2px;
+  border: 1.5px solid var(--border-interactive);
+  background-color: var(--secondary);
   color: var(--foreground);
-  font-size: 0.84rem;
-  font-weight: 500;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.82rem;
+  font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: 2px 2px 0 var(--border-interactive);
+  transition: transform 0.14s steps(2, end), border-color 0.14s ease,
+    box-shadow 0.14s ease, background-color 0.14s ease;
 }
 
 .instagramLink:hover {
-  border-color: var(--border-interactive);
-  background-color: var(--secondary);
+  transform: translate(-1px, -1px);
+  border-color: var(--green-accent);
+  background-color: var(--background);
+  box-shadow: 3px 3px 0 var(--green-accent);
 }
 
-/* Targeted glow accent #2 (R-13): restrained green highlight on leadership cards */
+/* Targeted glow accent #2 (R-13): crisp pixel green highlight on leadership cards */
 .leaderCardBtn {
-  border-color: var(--border-interactive);
+  border-color: var(--green-accent);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--green-accent) 60%, transparent);
+}
+
+.leaderCardBtn::before {
+  opacity: 1;
 }
 
 .leaderCardBtn:hover,
 .leaderCardBtn:focus-visible {
   border-color: var(--green-accent);
-  box-shadow: 0 0 0 1px var(--green-accent),
-    0 12px 28px -12px rgba(21, 128, 61, 0.28);
+  box-shadow: 6px 6px 0 var(--green-accent);
 }
 
 .memberTop {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
 }
 
-.monogram {
-  width: 46px;
-  height: 46px;
+.pixelAvatarBox {
+  position: relative;
   flex-shrink: 0;
-  border-radius: var(--radius-btn);
-  background-color: var(--primary);
-  color: var(--primary-foreground);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-weight: 700;
-  font-size: 0.96rem;
+  padding: 5px;
+  border-radius: 2px;
+  border: 2px solid var(--border-interactive);
+  background-color: var(--secondary);
+  color: var(--foreground);
+  box-shadow: 3px 3px 0 var(--border-interactive);
 }
 
-.monogramAlt {
+.pixelAvatarLeader {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--green-accent);
+  box-shadow: 3px 3px 0 var(--green-accent);
+}
+
+.pixelAvatarSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.pixelAvatarBadge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  padding: 1px 4px;
+  border: 1.5px solid var(--border-interactive);
   background-color: var(--background);
   color: var(--foreground);
-  border: 1px solid var(--border-interactive);
+  font-family: var(--font-pixel), var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
 }
 
 .memberIdentity {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
 .memberName {
-  font-size: 1.15rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-family: var(--font-pixel), var(--font-inter), sans-serif;
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--foreground);
+}
+
+.memberNameModal {
+  font-family: var(--font-pixel), var(--font-inter), sans-serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
   color: var(--foreground);
 }
 
 .memberRole {
-  font-size: 0.88rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--muted-foreground);
 }
@@ -1532,7 +1595,7 @@
 .memberSummary {
   font-size: 0.92rem;
   color: var(--muted-foreground);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .memberMetaRow {
@@ -1543,13 +1606,15 @@
   gap: 8px;
   width: 100%;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px dashed var(--border-interactive);
 }
 
 .memberDetailHint {
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-family: var(--font-pixel), var(--font-mono), sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
   color: var(--green-text);
+  letter-spacing: 0.02em;
 }
 
 /* Schedule & Documentation Workspace */
@@ -1938,6 +2003,60 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.modalDialogPixel {
+  border-radius: 2px;
+  border: 2px solid var(--border-interactive);
+  box-shadow: 6px 6px 0 var(--border-interactive);
+  padding: 0;
+  gap: 0;
+}
+
+.pixelModalBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 2px solid var(--border-interactive);
+  background-color: var(--secondary);
+}
+
+.pixelModalTitleWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pixelSquareAccent {
+  width: 10px;
+  height: 10px;
+  background-color: var(--green-accent);
+  box-shadow: 14px 0 0 var(--border-interactive);
+  margin-right: 14px;
+}
+
+.pixelModalTitleLabel {
+  font-family: var(--font-pixel), var(--font-mono), monospace;
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--foreground);
+}
+
+.pixelModalBody {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modalDialogPixel .primaryBtn,
+.modalDialogPixel .secondaryBtn,
+.modalDialogPixel .iconCloseBtn {
+  border-radius: 2px;
+  box-shadow: 2px 2px 0 var(--border-interactive);
 }
 
 .lightboxDialog {
