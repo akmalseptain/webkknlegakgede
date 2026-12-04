@@ -34,21 +34,6 @@ export function KknPortal({
     "Semua",
   );
   const [activeMember, setActiveMember] = useState<TeamMember | null>(null);
-  const [motionPaused, setMotionPaused] = useState(false);
-  useEffect(() => {
-    const nav = navigator as Navigator & {
-      deviceMemory?: number;
-      connection?: { saveData?: boolean };
-    };
-    const lowEnd =
-      (nav.hardwareConcurrency ?? 8) <= 4 ||
-      (nav.deviceMemory ?? 8) <= 4 ||
-      nav.connection?.saveData === true;
-    if (lowEnd) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- deteksi perangkat hanya tersedia di browser
-      setMotionPaused(true);
-    }
-  }, []);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   useEffect(() => {
@@ -67,37 +52,18 @@ export function KknPortal({
     target?.scrollIntoView();
   }
 
-  function handleToggleMotion() {
-    setMotionPaused((prev) => {
-      const next = !prev;
-      setLiveAnnouncement(
-        next
-          ? "Animasi hujan piksel hero dan logo UNIKOM dijeda."
-          : "Animasi hujan piksel hero dan logo UNIKOM diputar kembali.",
-      );
-      return next;
-    });
-  }
-
   return (
     <div className={styles.shell}>
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
 
-      <SiteHeader
-        onAnnounce={setLiveAnnouncement}
-        motionPaused={motionPaused}
-        onToggleMotion={handleToggleMotion}
-      />
+      <SiteHeader onAnnounce={setLiveAnnouncement} />
 
       <main id="main-content" tabIndex={-1} className={styles.main}>
-        <HeroSection
-          motionPaused={motionPaused}
-          onToggleMotion={handleToggleMotion}
-        />
+        <HeroSection />
 
-        <UnikomAsciiSection motionPaused={motionPaused} />
+        <UnikomAsciiSection />
 
         <WasteEducationSection onAnnounce={setLiveAnnouncement} />
 

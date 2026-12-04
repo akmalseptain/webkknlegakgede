@@ -3,11 +3,7 @@
 import styles from "./KknPortal.module.css";
 import { UnikomAsciiCanvas } from "./UnikomAsciiCanvas";
 
-export function UnikomAsciiSection({
-  motionPaused,
-}: {
-  motionPaused: boolean;
-}) {
+export function UnikomAsciiSection() {
   return (
     <section
       id="unikom"
@@ -28,7 +24,7 @@ export function UnikomAsciiSection({
         </div>
 
         <div className={styles.unikomStageFrame}>
-          <UnikomAsciiCanvas globalPaused={motionPaused} />
+          <UnikomAsciiCanvas globalPaused={false} />
         </div>
       </div>
     </section>

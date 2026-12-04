@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { UNIKOM_GRID_ROWS, UNIKOM_GRID_SIZE } from "@/data/unikom-ascii-model";
-import { PauseIcon, PlayIcon, RefreshIcon } from "./Icons";
+import { RefreshIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 const POOLS = ["1il!;:", "rtfjcvxz=+", "aeoun0{}[]<>", "08B$#&%Q"] as const;
@@ -87,7 +87,7 @@ function norm3(a: [number, number, number]): [number, number, number] {
 
 function cross3(
   a: [number, number, number],
-  b: [number, number, number]
+  b: [number, number, number],
 ): [number, number, number] {
   return [
     a[1] * b[2] - a[2] * b[1],
@@ -263,7 +263,7 @@ export function UnikomAsciiEmblem({
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotionSnapshot,
-    getReducedMotionServerSnapshot
+    getReducedMotionServerSnapshot,
   );
 
   useEffect(() => {
@@ -344,7 +344,7 @@ export function UnikomAsciiEmblem({
                 rafId = 0;
               }
             },
-            { rootMargin: "120px 0px" }
+            { rootMargin: "120px 0px" },
           )
         : null;
     observer?.observe(canvas);
@@ -393,7 +393,7 @@ export function UnikomAsciiCanvas({
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotionSnapshot,
-    getReducedMotionServerSnapshot
+    getReducedMotionServerSnapshot,
   );
 
   const effectivePaused = globalPaused || localPaused || reducedMotion;
@@ -594,7 +594,7 @@ export function UnikomAsciiCanvas({
       const project = (
         px: number,
         py: number,
-        pz: number
+        pz: number,
       ): [number, number, number] | null => {
         const rx = px - eye[0];
         const ry = py - eye[1];
@@ -723,7 +723,7 @@ export function UnikomAsciiCanvas({
         py: number,
         pz: number,
         shade: number,
-        tag: number
+        tag: number,
       ) => {
         if (shade <= 0.02) return;
         const p = project(px, py, pz);
@@ -733,7 +733,10 @@ export function UnikomAsciiCanvas({
         if (shade < lumGrid[g]) return;
         let ch: number;
         if (tag === REFL) {
-          ch = FILL[Math.max(0, Math.min(1, (shade * 6) | 0))][(p[1] * 31 + p[0]) % 12];
+          ch =
+            FILL[Math.max(0, Math.min(1, (shade * 6) | 0))][
+              (p[1] * 31 + p[0]) % 12
+            ];
         } else {
           ch = shade > 0.7 ? AT["*"] : shade > 0.35 ? AT["+"] : AT["."];
         }
@@ -757,7 +760,7 @@ export function UnikomAsciiCanvas({
             2 * FLOOR - bp[i * 3 + 1],
             bp[i * 3 + 2],
             0.18 * Math.min(1.2, bs[i]),
-            REFL
+            REFL,
           );
         }
       }
@@ -775,7 +778,7 @@ export function UnikomAsciiCanvas({
             bp[ti + 1] + (0.3 + 0.7 * spk[q + 4]) * dt - 0.7 * dt * dt,
             bp[ti + 2] + Math.sin(a) * vr * dt,
             Math.pow(1 - age, 1.4) * (0.6 + 0.4 * Math.sin(age * 25 + a)),
-            spk[q + 3] > 0.6 ? GLINT : SPARK_GOLD
+            spk[q + 3] > 0.6 ? GLINT : SPARK_GOLD,
           );
         }
       }
@@ -792,7 +795,7 @@ export function UnikomAsciiCanvas({
             bp[bi + 1] * (1 + 0.25 * age) + 0.45 * age,
             bp[bi + 2] * (1 + 0.25 * age),
             Math.pow(Math.sin(age * Math.PI), 1.3) * 0.85 * rise,
-            spk[q + 3] > 0.5 ? GOLD_OUTER : BLUE_CIRCLE
+            spk[q + 3] > 0.5 ? GOLD_OUTER : BLUE_CIRCLE,
           );
         }
       }
@@ -809,14 +812,14 @@ export function UnikomAsciiCanvas({
         const y = -1.05 + 2.35 * g3 + 0.05 * Math.sin(time * 0.6 + g4 * TAU);
         const tw = Math.pow(
           Math.max(0, Math.sin(time * (1.2 + 2.5 * g1) + g4 * 40)),
-          6
+          6,
         );
         plot(
           Math.cos(a) * r,
           y,
           Math.sin(a) * r * 0.6 - 0.35,
           (0.1 + 0.8 * tw) * smooth((time - 0.5 - g3 * 2.5) / 1.5),
-          g4 < 0.2 ? BLUE_CIRCLE : g4 < 0.45 ? SPARK_GOLD : GLINT
+          g4 < 0.2 ? BLUE_CIRCLE : g4 < 0.45 ? SPARK_GOLD : GLINT,
         );
       }
 
@@ -833,7 +836,7 @@ export function UnikomAsciiCanvas({
           (idx / COLS) | 0,
           idx % COLS,
           (4 + 5 * (0.5 + 0.5 * Math.sin(time * 7 + n * 1.7))) | 0,
-          0.95
+          0.95,
         );
       }
       for (const [cy, cx, v] of brightRays) {
@@ -842,7 +845,7 @@ export function UnikomAsciiCanvas({
 
       return {
         bloom: s - 0.5,
-        deg: (((yaw * 180) / Math.PI) % 360 + 360) % 360,
+        deg: ((((yaw * 180) / Math.PI) % 360) + 360) % 360,
         count: bodyCount,
       };
     };
@@ -858,7 +861,7 @@ export function UnikomAsciiCanvas({
     const drawGlowingBanners = (
       ctx: CanvasRenderingContext2D,
       time: number,
-      pixelFont: string
+      pixelFont: string,
     ) => {
       const pulseTop = 0.9 + 0.1 * Math.sin(time * 3.5);
       const pulseSub = 0.92 + 0.08 * Math.cos(time * 2.8);
@@ -909,7 +912,7 @@ export function UnikomAsciiCanvas({
             atlasCtx.fillText(
               CHARS[chIdx],
               chIdx * ATLAS_CELL_W + ATLAS_CELL_W * 0.5,
-              rowY + ATLAS_CELL_H * 0.5
+              rowY + ATLAS_CELL_H * 0.5,
             );
           }
         }
@@ -935,14 +938,14 @@ export function UnikomAsciiCanvas({
             if (lum <= 0.01) continue;
             const colorIdx = Math.max(
               0,
-              Math.min(COLORS.length - 1, tagGrid[idx])
+              Math.min(COLORS.length - 1, tagGrid[idx]),
             );
             const lvl = Math.max(
               0,
               Math.min(
                 LUM_LEVELS - 1,
-                Math.round(((lum - 0.25) / 0.75) * (LUM_LEVELS - 1))
-              )
+                Math.round(((lum - 0.25) / 0.75) * (LUM_LEVELS - 1)),
+              ),
             );
             frameCtx.drawImage(
               atlasCanvas,
@@ -953,7 +956,7 @@ export function UnikomAsciiCanvas({
               c * CW - dxOff,
               y,
               ATLAS_CELL_W,
-              ATLAS_CELL_H
+              ATLAS_CELL_H,
             );
           }
         }
@@ -985,7 +988,7 @@ export function UnikomAsciiCanvas({
         0,
         0,
         blur1Canvas.width,
-        blur1Canvas.height
+        blur1Canvas.height,
       );
 
       blur2Ctx.clearRect(0, 0, blur2Canvas.width, blur2Canvas.height);
@@ -994,7 +997,7 @@ export function UnikomAsciiCanvas({
         0,
         0,
         blur2Canvas.width,
-        blur2Canvas.height
+        blur2Canvas.height,
       );
 
       screenCtx.globalCompositeOperation = "lighter";
@@ -1025,7 +1028,7 @@ export function UnikomAsciiCanvas({
 
       const stateLabel = effectivePaused
         ? `|| JEDA · t ${(currentTime % 100).toFixed(2).padStart(5, "0")}s`
-        : `${(((currentTime * 2) | 0) % 2 === 0 ? "●" : " ")} t ${(currentTime % 100).toFixed(2).padStart(5, "0")}s`;
+        : `${((currentTime * 2) | 0) % 2 === 0 ? "●" : " "} t ${(currentTime % 100).toFixed(2).padStart(5, "0")}s`;
       screenCtx.font = `600 18px ${pixelFont}`;
       screenCtx.fillStyle = "rgb(255, 224, 72)";
       const tw = screenCtx.measureText(stateLabel).width;
@@ -1082,7 +1085,7 @@ export function UnikomAsciiCanvas({
                 rafId = 0;
               }
             },
-            { rootMargin: "150px 0px" }
+            { rootMargin: "150px 0px" },
           )
         : null;
     observer?.observe(screenCanvas);
@@ -1108,19 +1111,6 @@ export function UnikomAsciiCanvas({
       />
 
       <div className={styles.asciiControlsBar}>
-        <button
-          type="button"
-          className={styles.asciiCtrlBtn}
-          onClick={() => setLocalPaused((prev) => !prev)}
-          aria-pressed={localPaused}
-          disabled={globalPaused || reducedMotion}
-        >
-          {localPaused ? <PlayIcon /> : <PauseIcon />}
-          <span>
-            {localPaused ? "Putar animasi UNIKOM" : "Jeda animasi UNIKOM"}
-          </span>
-        </button>
-
         <button
           type="button"
           className={styles.asciiCtrlBtn}

@@ -15,14 +15,7 @@ import {
   subscribeStore,
   toggleThemeMode,
 } from "@/lib/local-store";
-import {
-  CloseIcon,
-  MenuIcon,
-  MoonIcon,
-  PauseIcon,
-  PlayIcon,
-  SunIcon,
-} from "./Icons";
+import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 const NAV_ITEMS = [
@@ -35,17 +28,13 @@ const NAV_ITEMS = [
 
 export function SiteHeader({
   onAnnounce,
-  motionPaused,
-  onToggleMotion,
 }: {
   onAnnounce: (message: string) => void;
-  motionPaused: boolean;
-  onToggleMotion: () => void;
 }) {
   const theme = useSyncExternalStore(
     subscribeStore,
     getThemeSnapshot,
-    getThemeServerSnapshot
+    getThemeServerSnapshot,
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -87,7 +76,7 @@ export function SiteHeader({
     onAnnounce(
       next === "dark"
         ? "Tema berubah ke Mode Gelap."
-        : "Tema berubah ke Mode Terang."
+        : "Tema berubah ke Mode Terang.",
     );
   }
 
@@ -114,27 +103,11 @@ export function SiteHeader({
           <div className={styles.headerActions}>
             <button
               type="button"
-              className={styles.headerIconBtn}
-              onClick={onToggleMotion}
-              aria-pressed={motionPaused}
-              aria-label={
-                motionPaused
-                  ? "Putar hujan piksel hero dan animasi"
-                  : "Jeda hujan piksel hero dan animasi"
-              }
-            >
-              {motionPaused ? <PlayIcon /> : <PauseIcon />}
-            </button>
-
-            <button
-              type="button"
               className={styles.themeButton}
               onClick={handleThemeToggle}
               aria-pressed={theme === "dark"}
               aria-label={
-                theme === "dark"
-                  ? "Ubah ke mode terang"
-                  : "Ubah ke mode gelap"
+                theme === "dark" ? "Ubah ke mode terang" : "Ubah ke mode gelap"
               }
             >
               {theme === "dark" ? <SunIcon /> : <MoonIcon />}

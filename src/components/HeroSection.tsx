@@ -1,17 +1,8 @@
-import { PauseIcon, PlayIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 import { PixelatedCanvas } from "./PixelatedCanvas";
 import { UnikomAsciiEmblem } from "./UnikomAsciiCanvas";
 
-interface HeroSectionProps {
-  motionPaused: boolean;
-  onToggleMotion: () => void;
-}
-
-export function HeroSection({
-  motionPaused,
-  onToggleMotion,
-}: HeroSectionProps) {
+export function HeroSection() {
   return (
     <section className={styles.heroOuter} aria-labelledby="hero-heading">
       <div className={styles.heroCanvasStage}>
@@ -21,7 +12,7 @@ export function HeroSection({
           totalSize={10}
           dotSize={5}
           maxAlpha={1}
-          paused={motionPaused}
+          paused={false}
           colors={[
             [0, 175, 0],
             [0, 225, 0],
@@ -40,7 +31,7 @@ export function HeroSection({
           <div className={styles.heroUnikomRow}>
             <UnikomAsciiEmblem
               size={72}
-              paused={motionPaused}
+              paused={false}
               decorative={false}
               ariaLabel="Logo ASCII animasi Universitas Komputer Indonesia (UNIKOM)"
             />
@@ -65,15 +56,6 @@ export function HeroSection({
             <a href="#operasional" className={styles.heroOutlineBtn}>
               Panel Operasional KKN
             </a>
-            <button
-              type="button"
-              onClick={onToggleMotion}
-              aria-pressed={motionPaused}
-              className={styles.heroMotionBtn}
-            >
-              {motionPaused ? <PlayIcon /> : <PauseIcon />}
-              <span>{motionPaused ? "Putar piksel" : "Jeda piksel"}</span>
-            </button>
           </div>
         </div>
 
