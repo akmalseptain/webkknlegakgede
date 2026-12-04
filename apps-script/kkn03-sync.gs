@@ -1,32 +1,25 @@
 /**
- * Google Apps Script Web App opsional untuk sinkronisasi otomatis lintas HP/laptop
- * KKN 03 Lebakgede (1 Google Sheet master + file CSV otomatis di Google Drive).
+ * Google Apps Script Web App untuk sinkronisasi otomatis dua arah lintas semua HP
+ * KKN 03 Lebakgede ke Spreadsheet Online `presensi-kkn03` dan file Drive CSV.
  *
- * Cara pasang sekali (tanpa pengguna perlu memasukkan link di website):
- * 1. Buka https://script.google.com/ -> Project Baru -> tempel skrip ini.
- * 2. Jalankan `setupDatabaseOnce()` sekali atau langsung Deploy -> Web App.
- * 3. Deploy -> New deployment -> Web app:
+ * Spreadsheet sudah dibuat di folder KEBUTUHAN KKN KEL 3:
+ * https://docs.google.com/spreadsheets/d/1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU/edit
+ *
+ * Cara pasang sekali (dari Spreadsheet Online di atas):
+ * 1. Buka link Spreadsheet -> menu Ekstensi -> Apps Script -> tempel kode ini.
+ * 2. Klik Deploy -> New deployment -> Web app:
  *    - Execute as: Me
  *    - Who has access: Anyone
- * 4. Salin Web App URL lalu masukkan ke GitHub Repo Settings -> Secrets & variables
+ * 3. Masukkan URL Web App ke GitHub Repo Settings -> Secrets & variables
  *    -> Actions -> Variables -> buat variable `NEXT_PUBLIC_SYNC_API_URL`.
  */
 
-const FOLDER_ID = "1bnzdh30yhlO-GFkNokiRafDSInzsqFjL"; // KEBUTUHAN KKN KEL 3
-const SHEET_FILE_NAME = "KKN03_DATABASE_MASTER";
+const FOLDER_ID = "1bnzdh30yhlO-GFkNokiRafDSInzsqFjL";
+const SPREADSHEET_ID = "1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU";
 const CSV_FILE_NAME = "presensi-kkn03.csv";
 
-function getOrCreateSpreadsheet_() {
-  const folder = DriveApp.getFolderById(FOLDER_ID);
-  const existing = folder.getFilesByName(SHEET_FILE_NAME);
-  if (existing.hasNext()) {
-    return SpreadsheetApp.openById(existing.next().getId());
-  }
-  const ss = SpreadsheetApp.create(SHEET_FILE_NAME);
-  const file = DriveApp.getFileById(ss.getId());
-  folder.addFile(file);
-  DriveApp.getRootFolder().removeFile(file);
-  return ss;
+function getSpreadsheet_() {
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
 }
 
 function readSnapshot_(ss) {
@@ -49,10 +42,7 @@ function readSnapshot_(ss) {
 }
 
 function updateAttendanceSheetAndCsv_(ss, attendanceRecords) {
-  let sheet = ss.getSheetByName("presensi");
-  if (!sheet) {
-    sheet = ss.insertSheet("presensi");
-  }
+  const sheet = ss.getSheets()[0];
   sheet.clearContents();
   const members = [
     "Revan", "Abdul", "Akmal", "Gio", "Peka",
@@ -84,16 +74,17 @@ function updateAttendanceSheetAndCsv_(ss, attendanceRecords) {
   }
   sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
 
-  const csvContent = rows
-    .map(function (r) {
-      return r
-        .map(function (v) {
-          const s = String(v == null ? "" : v);
-          return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-        })
-        .join(",");
-    })
-    .join("\n") + "\n";
+  const csvContent =
+    rows
+      .map(function (r) {
+        return r
+          .map(function (v) {
+            const s = String(v == null ? "" : v);
+            return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+          })
+          .join(",");
+      })
+      .join("\n") + "\n";
 
   const folder = DriveApp.getFolderById(FOLDER_ID);
   const files = folder.getFilesByName(CSV_FILE_NAME);
@@ -105,7 +96,7 @@ function updateAttendanceSheetAndCsv_(ss, attendanceRecords) {
 }
 
 function doGet() {
-  const ss = getOrCreateSpreadsheet_();
+  const ss = getSpreadsheet_();
   const snapshot = readSnapshot_(ss);
   return ContentService.createTextOutput(JSON.stringify(snapshot)).setMimeType(
     ContentService.MimeType.JSON
@@ -117,7 +108,7 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     const incoming = JSON.parse(e.postData.contents || "{}");
-    const ss = getOrCreateSpreadsheet_();
+    const ss = getSpreadsheet_();
     const snapshot = {
       courses: Array.isArray(incoming.courses) ? incoming.courses : [],
       drafts: Array.isArray(incoming.drafts) ? incoming.drafts : [],

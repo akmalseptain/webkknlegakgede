@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import {
+  ONLINE_SPREADSHEET,
   REPORT_CATEGORIES,
   type RwCode,
   RW_ZONES,
@@ -51,8 +53,9 @@ import {
   updateReportMaterials,
   upsertAttendanceBackup,
   type WasteWeighLog,
+  pollOnlineSpreadsheetUpdates,
 } from "@/lib/local-store";
-import { RefreshIcon } from "./Icons";
+import { ExternalArrowIcon, RefreshIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 type OpsTabId = "timbangan" | "warga" | "presensi" | "laporan";
@@ -116,6 +119,20 @@ export function FieldOperationsHub({
     null
   );
   const sqliteUploadInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const syncIfVisible = () => {
+      if (document.visibilityState === "visible") {
+        void pollOnlineSpreadsheetUpdates();
+      }
+    };
+    const intervalId = window.setInterval(syncIfVisible, 30000);
+    document.addEventListener("visibilitychange", syncIfVisible);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", syncIfVisible);
+    };
+  }, []);
 
   // Module 7: Timbangan sampah form state
   const [weighDate, setWeighDate] = useState(todayIsoDate);
@@ -589,6 +606,17 @@ export function FieldOperationsHub({
               >
                 Gabung .sqlite / .csv
               </label>
+
+              <a
+                href={ONLINE_SPREADSHEET.editUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.secondaryBtn}
+                style={{ textDecoration: "none" }}
+              >
+                <span>Buka Spreadsheet Online</span>
+                <ExternalArrowIcon />
+              </a>
 
               <button
                 type="button"
@@ -1388,12 +1416,23 @@ export function FieldOperationsHub({
                   </h3>
                   <p className={styles.panelLead}>
                     Seluruh kolom tanggal, waktu update, agenda, pencatat, serta
-                    status ke-11 anggota tampil terbuka agar mudah diperiksa dan
-                    diperbarui di baris yang sama tanpa membuat file baru.
+                    status ke-11 anggota ditarik otomatis dari spreadsheet online
+                    bersama (presensi-kkn03) setiap 30 detik agar semua HP selalu
+                    melihat baris terbaru tanpa membuat file baru.
                   </p>
                 </div>
 
                 <div className={styles.actionRowWrap}>
+                  <a
+                    href={ONLINE_SPREADSHEET.editUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.secondaryBtn}
+                    style={{ textDecoration: "none" }}
+                  >
+                    <span>Edit di Spreadsheet Online</span>
+                    <ExternalArrowIcon />
+                  </a>
                   <button
                     type="button"
                     className={styles.secondaryBtn}

@@ -1,5 +1,6 @@
 import {
   type DayOfWeek,
+  ONLINE_SPREADSHEET,
   type RwCode,
   TEAM_MEMBERS,
   type WasteCategoryId,
@@ -226,6 +227,8 @@ function migrateLegacyLocalStorageIfPresent(): boolean {
   return migrated;
 }
 
+let onlineSheetConnected = false;
+
 async function fetchStaticAttendanceCsvRowsSafe(): Promise<AttendanceBackupRecord[]> {
   try {
     const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -240,25 +243,58 @@ async function fetchStaticAttendanceCsvRowsSafe(): Promise<AttendanceBackupRecor
   }
 }
 
+async function fetchOnlineSheetCsvRowsSafe(): Promise<{
+  reachable: boolean;
+  rows: AttendanceBackupRecord[];
+}> {
+  try {
+    const res = await fetch(`${ONLINE_SPREADSHEET.csvUrl}&t=${Date.now()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      return { reachable: false, rows: [] };
+    }
+    const text = await res.text();
+    return {
+      reachable: true,
+      rows: parseAttendanceCsv(text),
+    };
+  } catch {
+    return { reachable: false, rows: [] };
+  }
+}
+
 function getReadyModeNote(): string {
   if (hasCloudSyncEndpoint()) {
-    return "Database SQLite Statis (kkn03.sqlite) & Sinkron Lintas Perangkat aktif: semua pembaruan langsung terlihat di setiap perangkat.";
+    return "Spreadsheet Online (presensi-kkn03) + Sinkron Otomatis aktif: form & tabel CSV langsung terlihat di semua perangkat.";
   }
-  return "Mode Statis Peramban (kkn03.sqlite & presensi-kkn03.csv): tersimpan otomatis di peramban ini dan dapat menimpa 1 file lokal tanpa tautan.";
+  if (onlineSheetConnected) {
+    return "Spreadsheet Online (presensi-kkn03) & SQLite Statis aktif: tabel 1 CSV menarik pembaruan dari spreadsheet bersama setiap 30 detik.";
+  }
+  return "Mode Statis Peramban (kkn03.sqlite & presensi-kkn03.csv): tersimpan otomatis di peramban ini dan terhubung ke Spreadsheet Online tim.";
 }
 
 export async function initPortalSqlite(): Promise<void> {
   if (typeof window === "undefined") return;
   if (sqliteStatus === "ready") return;
   sqliteStatus = "loading";
-  sqliteNote = "Memuat database SQLite statis (kkn03.sqlite)...";
+  sqliteNote =
+    "Memuat SQLite statis (kkn03.sqlite) & Spreadsheet Online (presensi-kkn03)...";
   notifyListeners();
 
   try {
     let snapshot = await initializeStaticSqlite();
-    const csvRows = await fetchStaticAttendanceCsvRowsSafe();
-    if (csvRows.length > 0) {
-      const merged = await mergeAttendanceRowsIntoActiveSqlite(csvRows);
+    const [staticCsvRows, onlineSheet] = await Promise.all([
+      fetchStaticAttendanceCsvRowsSafe(),
+      fetchOnlineSheetCsvRowsSafe(),
+    ]);
+    onlineSheetConnected = onlineSheet.reachable;
+    const combinedRows = [...staticCsvRows, ...onlineSheet.rows];
+    if (combinedRows.length > 0) {
+      const merged = await mergeAttendanceRowsIntoActiveSqlite(combinedRows, {
+        preserveNewerLocal: true,
+        skipCloudPush: true,
+      });
       snapshot = merged.snapshot;
     }
     applySnapshot(snapshot);
@@ -273,9 +309,41 @@ export async function initPortalSqlite(): Promise<void> {
   notifyListeners();
 }
 
+export async function pollOnlineSpreadsheetUpdates(): Promise<MergeSummary> {
+  if (typeof window === "undefined") return { added: 0, updated: 0 };
+  if (sqliteStatus !== "ready") return { added: 0, updated: 0 };
+
+  const onlineSheet = await fetchOnlineSheetCsvRowsSafe();
+  if (!onlineSheet.reachable) {
+    return { added: 0, updated: 0 };
+  }
+  const wasConnected = onlineSheetConnected;
+  onlineSheetConnected = true;
+
+  if (onlineSheet.rows.length > 0) {
+    const merged = await mergeAttendanceRowsIntoActiveSqlite(onlineSheet.rows, {
+      preserveNewerLocal: true,
+      skipCloudPush: true,
+    });
+    if (merged.summary.added > 0 || merged.summary.updated > 0) {
+      applySnapshot(merged.snapshot);
+      sqliteNote = `Sinkron Spreadsheet Online: ${merged.summary.added} ditambah, ${merged.summary.updated} diperbarui.`;
+      notifyListeners();
+      return merged.summary;
+    }
+  }
+
+  if (!wasConnected) {
+    sqliteNote = getReadyModeNote();
+    notifyListeners();
+  }
+  return { added: 0, updated: 0 };
+}
+
 export async function syncPortalSqlite(): Promise<MergeSummary> {
   sqliteStatus = "loading";
-  sqliteNote = "Menyinkronkan dari database statis kkn03.sqlite...";
+  sqliteNote =
+    "Menyinkronkan dari Spreadsheet Online (presensi-kkn03) & kkn03.sqlite...";
   notifyListeners();
 
   try {
@@ -284,9 +352,17 @@ export async function syncPortalSqlite(): Promise<MergeSummary> {
     let totalAdded = first.summary.added;
     let totalUpdated = first.summary.updated;
 
-    const csvRows = await fetchStaticAttendanceCsvRowsSafe();
-    if (csvRows.length > 0) {
-      const csvRes = await mergeAttendanceRowsIntoActiveSqlite(csvRows);
+    const [staticCsvRows, onlineSheet] = await Promise.all([
+      fetchStaticAttendanceCsvRowsSafe(),
+      fetchOnlineSheetCsvRowsSafe(),
+    ]);
+    onlineSheetConnected = onlineSheet.reachable;
+    const combinedRows = [...staticCsvRows, ...onlineSheet.rows];
+    if (combinedRows.length > 0) {
+      const csvRes = await mergeAttendanceRowsIntoActiveSqlite(combinedRows, {
+        preserveNewerLocal: true,
+        skipCloudPush: true,
+      });
       finalSnapshot = csvRes.snapshot;
       totalAdded += csvRes.summary.added;
       totalUpdated += csvRes.summary.updated;
@@ -626,7 +702,7 @@ export function parseAttendanceCsv(csvText: string): AttendanceBackupRecord[] {
     const recordedBy =
       (recorderIdx >= 0 ? cells[recorderIdx] : "") || "Sekretaris";
     const updatedAtIso =
-      (updatedIdx >= 0 ? cells[updatedIdx] : "") || new Date().toISOString();
+      (updatedIdx >= 0 ? cells[updatedIdx] : "") || `${dateIso}T00:00:00.000Z`;
 
     parsed.push({
       id: recordId,

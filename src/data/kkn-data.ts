@@ -82,6 +82,15 @@ export const DRIVE_FOLDERS = {
   },
 } as const;
 
+export const ONLINE_SPREADSHEET = {
+  id: "1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU",
+  name: "presensi-kkn03",
+  editUrl:
+    "https://docs.google.com/spreadsheets/d/1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU/edit?usp=sharing",
+  csvUrl:
+    "https://docs.google.com/spreadsheets/d/1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU/gviz/tq?tqx=out:csv",
+} as const;
+
 export const TEAM_MEMBERS: TeamMember[] = [
   {
     id: "revan",

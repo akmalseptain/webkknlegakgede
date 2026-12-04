@@ -593,17 +593,22 @@ function getCloudSyncUrl(): string {
 
 export function mergeAttendanceRecordsIntoDb(
   targetDb: SqlJsDatabase,
-  rows: AttendanceBackupRecord[]
+  rows: AttendanceBackupRecord[],
+  options?: { preserveNewerLocal?: boolean }
 ): MergeSummary {
   ensureSchema(targetDb);
   let added = 0;
   let updated = 0;
+  const preserveNewerLocal = options?.preserveNewerLocal ?? false;
 
   const existingRows =
     targetDb.exec(
-      "SELECT id, date_iso, activity, recorded_by, entries_json FROM attendance_sessions"
+      "SELECT id, date_iso, activity, recorded_by, updated_at_iso, entries_json FROM attendance_sessions"
     )[0]?.values ?? [];
-  const byId = new Map<string, { recordedBy: string; entriesJson: string }>();
+  const byId = new Map<
+    string,
+    { recordedBy: string; updatedAtIso: string; entriesJson: string }
+  >();
   const idByKey = new Map<string, string>();
 
   for (const row of existingRows) {
@@ -612,7 +617,8 @@ export function mergeAttendanceRecordsIntoDb(
     const activity = String(row[2] ?? "");
     byId.set(id, {
       recordedBy: String(row[3] ?? ""),
-      entriesJson: String(row[4] ?? "[]"),
+      updatedAtIso: String(row[4] ?? ""),
+      entriesJson: String(row[5] ?? "[]"),
     });
     idByKey.set(normAttKey(dateIso, activity), id);
   }
@@ -625,10 +631,20 @@ export function mergeAttendanceRecordsIntoDb(
       const key = normAttKey(rec.dateIso, rec.activity);
       const targetId = byId.has(rec.id) ? rec.id : idByKey.get(key) ?? rec.id;
       const prev = byId.get(targetId);
-      const updatedAtIso = rec.updatedAtIso || new Date().toISOString();
+      const updatedAtIso = rec.updatedAtIso || `${rec.dateIso}T00:00:00.000Z`;
 
       if (prev) {
         if (prev.recordedBy !== rec.recordedBy || prev.entriesJson !== entriesJson) {
+          const prevMs = Date.parse(prev.updatedAtIso);
+          const nextMs = Date.parse(updatedAtIso);
+          if (
+            preserveNewerLocal &&
+            !Number.isNaN(prevMs) &&
+            !Number.isNaN(nextMs) &&
+            prevMs > nextMs
+          ) {
+            continue;
+          }
           targetDb.run(
             `UPDATE attendance_sessions
              SET date_iso=?, activity=?, recorded_by=?, updated_at_iso=?, entries_json=?
@@ -642,6 +658,11 @@ export function mergeAttendanceRecordsIntoDb(
               targetId,
             ]
           );
+          byId.set(targetId, {
+            recordedBy: rec.recordedBy,
+            updatedAtIso,
+            entriesJson,
+          });
           updated += 1;
         }
       } else {
@@ -657,7 +678,11 @@ export function mergeAttendanceRecordsIntoDb(
             entriesJson,
           ]
         );
-        byId.set(targetId, { recordedBy: rec.recordedBy, entriesJson });
+        byId.set(targetId, {
+          recordedBy: rec.recordedBy,
+          updatedAtIso,
+          entriesJson,
+        });
         idByKey.set(key, targetId);
         added += 1;
       }
@@ -963,7 +988,8 @@ export async function mergeSqliteFileBytes(bytes: Uint8Array): Promise<{
 }
 
 export async function mergeAttendanceRowsIntoActiveSqlite(
-  rows: AttendanceBackupRecord[]
+  rows: AttendanceBackupRecord[],
+  options?: { preserveNewerLocal?: boolean; skipCloudPush?: boolean }
 ): Promise<{
   snapshot: SqliteTablesSnapshot;
   summary: MergeSummary;
@@ -974,9 +1000,13 @@ export async function mergeAttendanceRowsIntoActiveSqlite(
   if (!activeDb) {
     throw new Error("Database SQLite lokal belum siap.");
   }
-  const summary = mergeAttendanceRecordsIntoDb(activeDb, rows);
+  const summary = mergeAttendanceRecordsIntoDb(activeDb, rows, {
+    preserveNewerLocal: options?.preserveNewerLocal,
+  });
   await writeIdbSnapshot(activeDb.export());
-  void pushCloudSnapshotSafe(activeDb);
+  if (!options?.skipCloudPush && summary.added + summary.updated > 0) {
+    void pushCloudSnapshotSafe(activeDb);
+  }
   return {
     snapshot: readTablesFromDb(activeDb),
     summary,
