@@ -2832,6 +2832,13 @@
   border-color: var(--primary);
 }
 
+.memberPickerBtn.memberPickerBtnActive:hover {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+  opacity: 0.92;
+}
+
 .memberPickerMeta {
   display: flex;
   flex-direction: column;
