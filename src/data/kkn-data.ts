@@ -1,4 +1,5 @@
-export type RoleCategory = "inti" | "rw" | "administrasi" | "media-humas" | "anggota";
+export type RoleCategory =
+  "inti" | "rw" | "administrasi" | "media-humas" | "anggota";
 
 export type RwCode = "RW 08" | "RW 09" | "RW 10" | "RW 11";
 
@@ -86,9 +87,12 @@ export const DRIVE_FOLDERS = {
 export const ONLINE_SPREADSHEET = {
   id: "1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU",
   name: "presensi-kkn03",
+  sheetName: "presensi-kkn03.csv",
   editUrl:
     "https://docs.google.com/spreadsheets/d/1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU/edit?usp=sharing",
   csvUrl:
+    "https://docs.google.com/spreadsheets/d/1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU/gviz/tq?tqx=out:csv&sheet=presensi-kkn03.csv",
+  fallbackCsvUrl:
     "https://docs.google.com/spreadsheets/d/1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU/gviz/tq?tqx=out:csv",
 } as const;
 
@@ -411,4 +415,3 @@ export const REPORT_CATEGORIES = [
   "Logbook & Presensi Harian",
   "Evaluasi & Penimbangan",
 ] as const;
-

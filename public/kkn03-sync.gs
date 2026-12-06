@@ -17,6 +17,8 @@
 const FOLDER_ID = "1bnzdh30yhlO-GFkNokiRafDSInzsqFjL";
 const SPREADSHEET_ID = "1G5w1-Wy1t4cI4yL3IrXWeXiqv8xQsYIV_mn4EoXs3jU";
 const CSV_FILE_NAME = "presensi-kkn03.csv";
+const ATTENDANCE_SHEET_NAME = "presensi-kkn03.csv";
+const REKAP_SHEET_NAME = "Rekap_Absensi";
 
 const MEMBER_NAMES = [
   "Refan",
@@ -30,6 +32,20 @@ const MEMBER_NAMES = [
   "Reza",
   "Ibrahim",
   "Ikram",
+];
+
+const MEMBER_ROLES = [
+  "Ketua / PJ RW 09",
+  "Wakil Ketua / PJ RW 10",
+  "PDD / PJ RW 08",
+  "PJ RW 11",
+  "Sekretaris",
+  "Sekretaris",
+  "Bendahara",
+  "Bendahara",
+  "Anggota",
+  "Anggota",
+  "Humas",
 ];
 
 const MEMBER_IDS = [
@@ -150,8 +166,55 @@ function normAttKey_(dateIso, activity) {
   );
 }
 
+function getAttendanceSheet_(ss) {
+  const byName =
+    ss.getSheetByName(ATTENDANCE_SHEET_NAME) ||
+    ss.getSheetByName("Presensi") ||
+    ss.getSheetByName("presensi");
+  if (byName) return byName;
+
+  const sheets = ss.getSheets();
+  for (let i = 0; i < sheets.length; i++) {
+    const s = sheets[i];
+    if (s.getLastRow() < 1 || s.getLastColumn() < 4) continue;
+    const hdr = s
+      .getRange(1, 1, 1, s.getLastColumn())
+      .getValues()[0]
+      .map(function (h) {
+        return String(h || "").trim().toLowerCase();
+      });
+    if (hdr.indexOf("tanggal") >= 0 && hdr.indexOf("kegiatan") >= 0) {
+      return s;
+    }
+  }
+  return ss.insertSheet(ATTENDANCE_SHEET_NAME, 0);
+}
+
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sheet = e.range.getSheet();
+    const ss = sheet.getParent();
+    const attSheet = getAttendanceSheet_(ss);
+    if (sheet.getSheetId() !== attSheet.getSheetId()) return;
+    const row = e.range.getRow();
+    const col = e.range.getColumn();
+    if (row < 2 || col < 2 || col > 5 + MEMBER_NAMES.length || col === 3) {
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    sheet.getRange(row, 3).setValue(nowIso);
+    const idCell = sheet.getRange(row, 1);
+    if (!String(idCell.getValue() || "").trim()) {
+      idCell.setValue("presensi-sheet-" + row + "-" + Date.now());
+    }
+  } catch (err) {
+    // Simple trigger stays silent on non-data edits.
+  }
+}
+
 function readAttendanceFromSheet_(ss) {
-  const sheet = ss.getSheets()[0];
+  const sheet = getAttendanceSheet_(ss);
   const lastRow = sheet.getLastRow();
   const lastCol = sheet.getLastColumn();
   if (lastRow < 2 || lastCol < 4) return [];
@@ -295,9 +358,68 @@ function writeTableSheet_(ss, sheetName, headers, rows) {
   sheet.getRange(1, 1, data.length, headers.length).setValues(data);
 }
 
+function colLetter_(col1Based) {
+  let n = col1Based;
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+function updateRekapSheet_(ss, attSheetName) {
+  const safeName = String(attSheetName || ATTENDANCE_SHEET_NAME).replace(/'/g, "''");
+  let rekap = ss.getSheetByName(REKAP_SHEET_NAME);
+  if (!rekap) {
+    rekap = ss.insertSheet(REKAP_SHEET_NAME);
+  }
+  const headers = [
+    "No",
+    "Nama",
+    "Peran",
+    "Hadir",
+    "Izin",
+    "Berhalangan",
+    "Total Sesi",
+    "Kehadiran (%)",
+  ];
+  const rows = [headers];
+  for (let m = 0; m < MEMBER_NAMES.length; m++) {
+    const sheetRow = m + 2;
+    const col = colLetter_(6 + m);
+    const colRange = "'" + safeName + "'!" + col + "$2:" + col;
+    rows.push([
+      m + 1,
+      MEMBER_NAMES[m],
+      MEMBER_ROLES[m] || "Anggota",
+      '=COUNTIF(' + colRange + ',"Hadir")',
+      '=COUNTIF(' + colRange + ',"Izin")',
+      '=COUNTIF(' + colRange + ',"Berhalangan")',
+      "=SUM(D" + sheetRow + ":F" + sheetRow + ")",
+      "=IF(G" + sheetRow + "=0,0,ROUND(D" + sheetRow + "/G" + sheetRow + "*100,1))",
+    ]);
+  }
+  const totalRow = MEMBER_NAMES.length + 2;
+  rows.push([
+    "",
+    "TOTAL TIM",
+    MEMBER_NAMES.length + " Anggota",
+    "=SUM(D2:D" + (totalRow - 1) + ")",
+    "=SUM(E2:E" + (totalRow - 1) + ")",
+    "=SUM(F2:F" + (totalRow - 1) + ")",
+    "=MAX(G2:G" + (totalRow - 1) + ")",
+    "=IF(SUM(D" + totalRow + ":F" + totalRow + ")=0,0,ROUND(D" + totalRow + "/SUM(D" + totalRow + ":F" + totalRow + ")*100,1))",
+  ]);
+  rekap.getRange(1, 1, Math.max(rekap.getLastRow(), rows.length), headers.length).clearContent();
+  rekap.getRange(1, 1, rows.length, headers.length).setValues(rows);
+  rekap.getRange(1, 1, 1, headers.length).setFontWeight("bold");
+  rekap.getRange(totalRow, 1, 1, headers.length).setFontWeight("bold");
+}
+
 function updateAttendanceSheetAndCsv_(ss, attendanceRecords) {
-  const sheet = ss.getSheets()[0];
-  sheet.clearContents();
+  const sheet = getAttendanceSheet_(ss);
   const headers = [
     "id",
     "tanggal",
@@ -324,7 +446,10 @@ function updateAttendanceSheetAndCsv_(ss, attendanceRecords) {
     }
     rows.push(row);
   }
+  const clearRows = Math.max(sheet.getLastRow(), rows.length);
+  sheet.getRange(1, 1, clearRows, headers.length).clearContent();
   sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
+  updateRekapSheet_(ss, sheet.getName());
 
   const csvContent =
     rows
@@ -454,6 +579,13 @@ function doGet(e) {
     sheetAttendance,
     tombstones.attendanceRecords || {}
   );
+  if (sheetAttendance.length === 0 && snapshot.attendanceRecords.length > 0) {
+    updateAttendanceSheetAndCsv_(ss, snapshot.attendanceRecords);
+    SpreadsheetApp.flush();
+  } else if (!ss.getSheetByName(REKAP_SHEET_NAME)) {
+    updateRekapSheet_(ss, getAttendanceSheet_(ss).getName());
+    SpreadsheetApp.flush();
+  }
   return ContentService.createTextOutput(JSON.stringify(snapshot)).setMimeType(
     ContentService.MimeType.JSON
   );
@@ -540,6 +672,7 @@ function doPost(e) {
     writeSnapshotChunks_(ss, merged);
     updateAttendanceSheetAndCsv_(ss, merged.attendanceRecords);
     updateModuleTabs_(ss, merged);
+    SpreadsheetApp.flush();
 
     return ContentService.createTextOutput(
       JSON.stringify({

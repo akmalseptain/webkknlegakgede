@@ -112,8 +112,7 @@ let attendanceCache: AttendanceBackupRecord[] = EMPTY_ATTENDANCE;
 let reportMaterialsCache: ReportMaterialItem[] = EMPTY_REPORTS;
 
 let sqliteStatus: SqliteDbStatus = "loading";
-let sqliteNote =
-  "Memuat database SQLite statis (kkn03.sqlite)...";
+let sqliteNote = "Memuat database SQLite statis (kkn03.sqlite)...";
 
 const listeners = new Set<() => void>();
 
@@ -199,14 +198,16 @@ function migrateLegacyLocalStorageIfPresent(): boolean {
       migrated = true;
     }
   }
-  for (const item of readLegacy<AttendanceBackupRecord>(LEGACY_KEYS.attendance)) {
+  for (const item of readLegacy<AttendanceBackupRecord>(
+    LEGACY_KEYS.attendance,
+  )) {
     if (!attendanceCache.some((a) => a.id === item.id)) {
       upsertAttendanceBackup(item);
       migrated = true;
     }
   }
   for (const item of readLegacy<ReportMaterialItem & { driveLink?: string }>(
-    LEGACY_KEYS.reports
+    LEGACY_KEYS.reports,
   )) {
     if (!reportMaterialsCache.some((r) => r.id === item.id)) {
       addReportMaterial({
@@ -231,7 +232,9 @@ function migrateLegacyLocalStorageIfPresent(): boolean {
 
 let onlineSheetConnected = false;
 
-async function fetchStaticAttendanceCsvRowsSafe(): Promise<AttendanceBackupRecord[]> {
+async function fetchStaticAttendanceCsvRowsSafe(): Promise<
+  AttendanceBackupRecord[]
+> {
   try {
     const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
     const res = await fetch(`${basePath}/presensi-kkn03.csv`, {
@@ -249,21 +252,30 @@ async function fetchOnlineSheetCsvRowsSafe(): Promise<{
   reachable: boolean;
   rows: AttendanceBackupRecord[];
 }> {
-  try {
-    const res = await fetch(`${ONLINE_SPREADSHEET.csvUrl}&t=${Date.now()}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) {
-      return { reachable: false, rows: [] };
+  const candidates = [
+    ONLINE_SPREADSHEET.csvUrl,
+    ONLINE_SPREADSHEET.fallbackCsvUrl,
+  ];
+  let anyReachable = false;
+  for (const baseUrl of candidates) {
+    try {
+      const res = await fetch(`${baseUrl}&t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) continue;
+      anyReachable = true;
+      const text = await res.text();
+      try {
+        const rows = parseAttendanceCsv(text);
+        return { reachable: true, rows };
+      } catch {
+        // Tab header differs (for example Timbangan tab at index 0); try next candidate.
+      }
+    } catch {
+      // Network/transient failure on this candidate; try next candidate.
     }
-    const text = await res.text();
-    return {
-      reachable: true,
-      rows: parseAttendanceCsv(text),
-    };
-  } catch {
-    return { reachable: false, rows: [] };
   }
+  return { reachable: anyReachable, rows: [] };
 }
 
 function getReadyModeNote(): string {
@@ -352,10 +364,13 @@ export async function pollOnlineSpreadsheetUpdates(): Promise<MergeSummary> {
   if (onlineSheet.reachable) {
     onlineSheetConnected = true;
     if (onlineSheet.rows.length > 0) {
-      const merged = await mergeAttendanceRowsIntoActiveSqlite(onlineSheet.rows, {
-        preserveNewerLocal: true,
-        skipCloudPush: true,
-      });
+      const merged = await mergeAttendanceRowsIntoActiveSqlite(
+        onlineSheet.rows,
+        {
+          preserveNewerLocal: true,
+          skipCloudPush: true,
+        },
+      );
       if (merged.summary.added > 0 || merged.summary.updated > 0) {
         applySnapshot(merged.snapshot);
         totalAdded += merged.summary.added;
@@ -423,7 +438,7 @@ export async function syncPortalSqlite(): Promise<MergeSummary> {
 }
 
 export async function mergePortalSqliteFile(
-  bytes: Uint8Array
+  bytes: Uint8Array,
 ): Promise<MergeSummary> {
   const { snapshot, summary } = await mergeSqliteFileBytes(bytes);
   applySnapshot(snapshot);
@@ -434,13 +449,14 @@ export async function mergePortalSqliteFile(
 }
 
 export async function mergePortalUploadedFile(
-  file: File
+  file: File,
 ): Promise<MergeSummary> {
   const lower = file.name.toLowerCase();
   if (lower.endsWith(".csv") || file.type === "text/csv") {
     const text = await file.text();
     const rows = parseAttendanceCsv(text);
-    const { snapshot, summary } = await mergeAttendanceRowsIntoActiveSqlite(rows);
+    const { snapshot, summary } =
+      await mergeAttendanceRowsIntoActiveSqlite(rows);
     applySnapshot(snapshot);
     sqliteStatus = "ready";
     sqliteNote = `Gabung CSV berhasil: ${summary.added} sesi ditambahkan, ${summary.updated} sesi diperbarui tanpa menimpa data lama.`;
@@ -484,10 +500,10 @@ export function addScheduleDraft(item: LocalScheduleDraft) {
          ON CONFLICT(id) DO UPDATE SET
            title=excluded.title, rw=excluded.rw, day_time=excluded.day_time,
            location=excluded.location, pic=excluded.pic`,
-        [item.id, item.title, item.rw, item.dayTime, item.location, item.pic]
+        [item.id, item.title, item.rw, item.dayTime, item.location, item.pic],
       );
     },
-    { upserted: { table: "drafts", id: item.id } }
+    { upserted: { table: "drafts", id: item.id } },
   );
   notifyListeners();
 }
@@ -498,7 +514,7 @@ export function removeScheduleDraft(id: string) {
     (db) => {
       db.run("DELETE FROM schedule_drafts WHERE id=?", [id]);
     },
-    { deleted: { table: "drafts", id } }
+    { deleted: { table: "drafts", id } },
   );
   notifyListeners();
 }
@@ -525,10 +541,10 @@ export function addCourseSchedule(item: CourseScheduleItem) {
           item.endTime,
           item.courseName,
           item.mode,
-        ]
+        ],
       );
     },
-    { upserted: { table: "courses", id: item.id } }
+    { upserted: { table: "courses", id: item.id } },
   );
   notifyListeners();
 }
@@ -539,7 +555,7 @@ export function removeCourseSchedule(id: string) {
     (db) => {
       db.run("DELETE FROM courses WHERE id=?", [id]);
     },
-    { deleted: { table: "courses", id } }
+    { deleted: { table: "courses", id } },
   );
   notifyListeners();
 }
@@ -557,10 +573,17 @@ export function addWeighLog(item: WasteWeighLog) {
          ON CONFLICT(id) DO UPDATE SET
            date_iso=excluded.date_iso, rw=excluded.rw,
            category=excluded.category, weight_kg=excluded.weight_kg, note=excluded.note`,
-        [item.id, item.dateIso, item.rw, item.category, item.weightKg, item.note]
+        [
+          item.id,
+          item.dateIso,
+          item.rw,
+          item.category,
+          item.weightKg,
+          item.note,
+        ],
       );
     },
-    { upserted: { table: "weighLogs", id: item.id } }
+    { upserted: { table: "weighLogs", id: item.id } },
   );
   notifyListeners();
 }
@@ -571,7 +594,7 @@ export function removeWeighLog(id: string) {
     (db) => {
       db.run("DELETE FROM weigh_logs WHERE id=?", [id]);
     },
-    { deleted: { table: "weighLogs", id } }
+    { deleted: { table: "weighLogs", id } },
   );
   notifyListeners();
 }
@@ -596,10 +619,10 @@ export function addResidentRecord(item: ResidentRecord) {
           item.rt,
           item.wasteProgramJoined ? 1 : 0,
           item.note,
-        ]
+        ],
       );
     },
-    { upserted: { table: "residents", id: item.id } }
+    { upserted: { table: "residents", id: item.id } },
   );
   notifyListeners();
 }
@@ -610,7 +633,7 @@ export function removeResidentRecord(id: string) {
     (db) => {
       db.run("DELETE FROM residents WHERE id=?", [id]);
     },
-    { deleted: { table: "residents", id } }
+    { deleted: { table: "residents", id } },
   );
   notifyListeners();
 }
@@ -632,7 +655,7 @@ export function upsertAttendanceBackup(record: AttendanceBackupRecord) {
   const idx = next.findIndex(
     (item) =>
       item.id === stamped.id ||
-      normalizeSessionKey(item.dateIso, item.activity) === key
+      normalizeSessionKey(item.dateIso, item.activity) === key,
   );
   let targetRecord: AttendanceBackupRecord;
   if (idx >= 0) {
@@ -662,10 +685,10 @@ export function upsertAttendanceBackup(record: AttendanceBackupRecord) {
           targetRecord.recordedBy,
           targetRecord.updatedAtIso ?? new Date().toISOString(),
           JSON.stringify(targetRecord.entries),
-        ]
+        ],
       );
     },
-    { upserted: { table: "attendanceRecords", id: targetRecord.id } }
+    { upserted: { table: "attendanceRecords", id: targetRecord.id } },
   );
   notifyListeners();
 }
@@ -676,7 +699,7 @@ export function removeAttendanceBackup(id: string) {
     (db) => {
       db.run("DELETE FROM attendance_sessions WHERE id=?", [id]);
     },
-    { deleted: { table: "attendanceRecords", id } }
+    { deleted: { table: "attendanceRecords", id } },
   );
   notifyListeners();
 }
@@ -743,7 +766,7 @@ export function parseAttendanceCsv(csvText: string): AttendanceBackupRecord[] {
   const activityIdx = headers.indexOf("kegiatan");
   if (dateIdx < 0 || activityIdx < 0) {
     throw new Error(
-      "Format CSV presensi tidak valid: kolom 'tanggal' dan 'kegiatan' wajib ada."
+      "Format CSV presensi tidak valid: kolom 'tanggal' dan 'kegiatan' wajib ada.",
     );
   }
   const idIdx = headers.indexOf("id");
@@ -801,7 +824,7 @@ export function parseAttendanceCsv(csvText: string): AttendanceBackupRecord[] {
 
 export function formatUpdatedTimestamp(
   updatedAtIso: string | undefined,
-  fallbackDateIso: string
+  fallbackDateIso: string,
 ): string {
   if (!updatedAtIso) return fallbackDateIso;
   const parsed = new Date(updatedAtIso);
@@ -815,10 +838,10 @@ export function formatUpdatedTimestamp(
 }
 
 export function serializeAttendanceCsv(
-  records: AttendanceBackupRecord[]
+  records: AttendanceBackupRecord[],
 ): string {
   const sorted = [...records].sort((a, b) =>
-    b.dateIso.localeCompare(a.dateIso)
+    b.dateIso.localeCompare(a.dateIso),
   );
   return `${toCsvString(
     [
@@ -839,7 +862,7 @@ export function serializeAttendanceCsv(
         const found = rec.entries.find((e) => e.memberId === member.id);
         return found?.status ?? "Hadir";
       }),
-    ])
+    ]),
   )}\n`;
 }
 
@@ -859,16 +882,23 @@ export function addReportMaterial(item: ReportMaterialItem) {
          ON CONFLICT(id) DO UPDATE SET
            title=excluded.title, category=excluded.category,
            rw=excluded.rw, status=excluded.status, summary=excluded.summary`,
-        [item.id, item.title, item.category, item.rw, item.status, item.summary]
+        [
+          item.id,
+          item.title,
+          item.category,
+          item.rw,
+          item.status,
+          item.summary,
+        ],
       );
     },
-    { upserted: { table: "reportMaterials", id: item.id } }
+    { upserted: { table: "reportMaterials", id: item.id } },
   );
   notifyListeners();
 }
 
 export function updateReportMaterials(
-  updater: (current: ReportMaterialItem[]) => ReportMaterialItem[]
+  updater: (current: ReportMaterialItem[]) => ReportMaterialItem[],
 ) {
   const next = updater(reportMaterialsCache);
   reportMaterialsCache = next;
@@ -878,7 +908,14 @@ export function updateReportMaterials(
       db.run(
         `INSERT INTO report_materials (id, title, category, rw, status, summary)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [item.id, item.title, item.category, item.rw, item.status, item.summary]
+        [
+          item.id,
+          item.title,
+          item.category,
+          item.rw,
+          item.status,
+          item.summary,
+        ],
       );
     }
   });
@@ -891,7 +928,7 @@ export function removeReportMaterial(id: string) {
     (db) => {
       db.run("DELETE FROM report_materials WHERE id=?", [id]);
     },
-    { deleted: { table: "reportMaterials", id } }
+    { deleted: { table: "reportMaterials", id } },
   );
   notifyListeners();
 }
@@ -944,7 +981,7 @@ export async function overwriteLocalCsvFile(content: string): Promise<boolean> {
 export function downloadTextFile(
   filename: string,
   content: string,
-  mimeType: string
+  mimeType: string,
 ) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -957,7 +994,7 @@ export function downloadTextFile(
 
 export function toCsvString(
   headers: string[],
-  rows: (string | number | boolean)[][]
+  rows: (string | number | boolean)[][],
 ): string {
   const escapeCell = (value: string | number | boolean): string => {
     const raw = String(value);

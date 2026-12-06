@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   ONLINE_SPREADSHEET,
   REPORT_CATEGORIES,
@@ -88,36 +83,36 @@ export function FieldOperationsHub({
   const weighLogs = useSyncExternalStore(
     subscribeStore,
     getWeighLogsSnapshot,
-    getWeighLogsServerSnapshot
+    getWeighLogsServerSnapshot,
   );
   const residents = useSyncExternalStore(
     subscribeStore,
     getResidentsSnapshot,
-    getResidentsServerSnapshot
+    getResidentsServerSnapshot,
   );
   const attendanceRecords = useSyncExternalStore(
     subscribeStore,
     getAttendanceSnapshot,
-    getAttendanceServerSnapshot
+    getAttendanceServerSnapshot,
   );
   const reportMaterials = useSyncExternalStore(
     subscribeStore,
     getReportsSnapshot,
-    getReportsServerSnapshot
+    getReportsServerSnapshot,
   );
   const sqliteStatus = useSyncExternalStore(
     subscribeStore,
     getSqliteStatusSnapshot,
-    getSqliteStatusServerSnapshot
+    getSqliteStatusServerSnapshot,
   );
   const sqliteNote = useSyncExternalStore(
     subscribeStore,
     getSqliteNoteSnapshot,
-    getSqliteNoteServerSnapshot
+    getSqliteNoteServerSnapshot,
   );
 
   const [sqliteActionError, setSqliteActionError] = useState<string | null>(
-    null
+    null,
   );
   const [appsScriptCopyFeedback, setAppsScriptCopyFeedback] = useState<
     string | null
@@ -156,13 +151,13 @@ export function FieldOperationsHub({
   const [residentNote, setResidentNote] = useState("");
   const [residentSearch, setResidentSearch] = useState("");
   const [residentRwFilter, setResidentRwFilter] = useState<"Semua" | RwCode>(
-    "Semua"
+    "Semua",
   );
   const [residentError, setResidentError] = useState<string | null>(null);
 
   // Module 4: Backup Presensi form state
   const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(
-    null
+    null,
   );
   const [presensiDate, setPresensiDate] = useState(todayIsoDate);
   const [presensiActivity, setPresensiActivity] = useState("");
@@ -170,15 +165,16 @@ export function FieldOperationsHub({
   const [presensiStatuses, setPresensiStatuses] = useState<
     Record<string, AttendanceStatus>
   >(() =>
-    Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"]))
+    Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"])),
   );
   const [presensiError, setPresensiError] = useState<string | null>(null);
   const [showRawCsv, setShowRawCsv] = useState(false);
+  const [recapSortByRate, setRecapSortByRate] = useState(false);
 
   // Module 3: Bahan buat laporan form state
   const [reportTitle, setReportTitle] = useState("");
   const [reportCategory, setReportCategory] = useState<string>(
-    REPORT_CATEGORIES[0]
+    REPORT_CATEGORIES[0],
   );
   const [reportRw, setReportRw] = useState<RwCode | "Semua RW">("Semua RW");
   const [reportSummary, setReportSummary] = useState("");
@@ -186,7 +182,7 @@ export function FieldOperationsHub({
 
   function handleTabKeydown(
     event: React.KeyboardEvent<HTMLButtonElement>,
-    index: number
+    index: number,
   ) {
     let nextIndex = index;
     if (event.key === "ArrowRight") {
@@ -208,11 +204,11 @@ export function FieldOperationsHub({
 
   // --- Module 7 handlers ---
   const filteredWeighLogs = weighLogs.filter(
-    (log) => weighRwFilter === "Semua" || log.rw === weighRwFilter
+    (log) => weighRwFilter === "Semua" || log.rw === weighRwFilter,
   );
   const totalWeighKg = filteredWeighLogs.reduce(
     (sum, log) => sum + log.weightKg,
-    0
+    0,
   );
   const categoryTotals = WASTE_CATEGORIES.map((category) => ({
     ...category,
@@ -230,7 +226,7 @@ export function FieldOperationsHub({
       numericWeight <= 0
     ) {
       setWeighError(
-        "Tanggal penimbangan dan berat sampah (> 0 kg) wajib diisi dengan angka valid."
+        "Tanggal penimbangan dan berat sampah (> 0 kg) wajib diisi dengan angka valid.",
       );
       return;
     }
@@ -249,7 +245,7 @@ export function FieldOperationsHub({
     setWeighNote("");
     setWeighError(null);
     onAnnounce(
-      `Timbangan ${entry.weightKg} kg kategori ${entry.category} untuk ${entry.rw} disimpan.`
+      `Timbangan ${entry.weightKg} kg kategori ${entry.category} untuk ${entry.rw} disimpan.`,
     );
   }
 
@@ -262,12 +258,12 @@ export function FieldOperationsHub({
         log.category,
         log.weightKg,
         log.note || "-",
-      ])
+      ]),
     );
     downloadTextFile(
       "timbangan-sampah-kkn03.csv",
       csv,
-      "text/csv;charset=utf-8"
+      "text/csv;charset=utf-8",
     );
     onAnnounce("Data timbangan sampah diunduh dalam format CSV.");
   }
@@ -289,7 +285,7 @@ export function FieldOperationsHub({
     event.preventDefault();
     if (!residentName.trim() || !residentRt.trim()) {
       setResidentError(
-        "Nama perwakilan warga/KK serta nomor RT wajib diisi sebelum menyimpan."
+        "Nama perwakilan warga/KK serta nomor RT wajib diisi sebelum menyimpan.",
       );
       return;
     }
@@ -309,7 +305,7 @@ export function FieldOperationsHub({
     setResidentNote("");
     setResidentError(null);
     onAnnounce(
-      `Data warga ${record.householdHead} (${record.rw} / RT ${record.rt}) disimpan.`
+      `Data warga ${record.householdHead} (${record.rw} / RT ${record.rt}) disimpan.`,
     );
   }
 
@@ -322,7 +318,7 @@ export function FieldOperationsHub({
         item.rt,
         item.wasteProgramJoined ? "Ikut" : "Terdata",
         item.note || "-",
-      ])
+      ]),
     );
     downloadTextFile("data-warga-kkn03.csv", csv, "text/csv;charset=utf-8");
     onAnnounce("Data warga diunduh dalam format CSV.");
@@ -334,13 +330,13 @@ export function FieldOperationsHub({
     try {
       const summary = await syncPortalSqlite();
       onAnnounce(
-        `Database SQLite disinkronkan (${summary.added} ditambah, ${summary.updated} diperbarui).`
+        `Database SQLite disinkronkan (${summary.added} ditambah, ${summary.updated} diperbarui).`,
       );
     } catch (err) {
       setSqliteActionError(
         err instanceof Error
           ? err.message
-          : "Gagal menyinkronkan database SQLite statis."
+          : "Gagal menyinkronkan database SQLite statis.",
       );
       onAnnounce("Gagal menyinkronkan database SQLite statis.");
     }
@@ -353,7 +349,7 @@ export function FieldOperationsHub({
   }
 
   async function handleMergeSqliteFile(
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -361,13 +357,13 @@ export function FieldOperationsHub({
     try {
       const summary = await mergePortalUploadedFile(file);
       onAnnounce(
-        `Gabung file selesai: ${summary.added} baris baru, ${summary.updated} diperbarui.`
+        `Gabung file selesai: ${summary.added} baris baru, ${summary.updated} diperbarui.`,
       );
     } catch (err) {
       setSqliteActionError(
         err instanceof Error
           ? err.message
-          : "Berkas bukan database SQLite (.sqlite) atau CSV yang valid."
+          : "Berkas bukan database SQLite (.sqlite) atau CSV yang valid.",
       );
       onAnnounce("Gagal menggabungkan file SQLite atau CSV.");
     } finally {
@@ -399,11 +395,14 @@ export function FieldOperationsHub({
         throw new Error("File kkn03-sync.gs tidak ditemukan.");
       }
       const scriptText = await res.text();
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      if (
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === "function"
+      ) {
         try {
           await navigator.clipboard.writeText(scriptText);
           setAppsScriptCopyFeedback(
-            "Kode Apps Script disalin ke clipboard. Tempel di Ekstensi -> Apps Script lalu Deploy -> Web App (Anyone)."
+            "Kode Apps Script disalin ke clipboard. Tempel di Ekstensi -> Apps Script lalu Deploy -> Web App (Anyone).",
           );
           onAnnounce("Kode Apps Script disalin ke clipboard.");
           return;
@@ -413,12 +412,12 @@ export function FieldOperationsHub({
       }
       downloadTextFile("kkn03-sync.gs", scriptText, "text/plain;charset=utf-8");
       setAppsScriptCopyFeedback(
-        "File kkn03-sync.gs diunduh. Buka file lalu tempel isinya ke Ekstensi -> Apps Script."
+        "File kkn03-sync.gs diunduh. Buka file lalu tempel isinya ke Ekstensi -> Apps Script.",
       );
       onAnnounce("File kkn03-sync.gs diunduh.");
     } catch {
       setAppsScriptCopyFeedback(
-        "Gagal mengambil kkn03-sync.gs; gunakan file apps-script/kkn03-sync.gs dari repositori."
+        "Gagal mengambil kkn03-sync.gs; gunakan file apps-script/kkn03-sync.gs dari repositori.",
       );
     }
   }
@@ -426,7 +425,7 @@ export function FieldOperationsHub({
   // --- Module 4 handlers (Backup Presensi in SQLite Statis) ---
   function handleMarkAllPresent() {
     setPresensiStatuses(
-      Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"]))
+      Object.fromEntries(TEAM_MEMBERS.map((member) => [member.id, "Hadir"])),
     );
   }
 
@@ -440,12 +439,12 @@ export function FieldOperationsHub({
         TEAM_MEMBERS.map((member) => {
           const match = record.entries.find((e) => e.memberId === member.id);
           return [member.id, match?.status ?? "Hadir"];
-        })
-      )
+        }),
+      ),
     );
     setPresensiError(null);
     onAnnounce(
-      `Menyunting sesi presensi "${record.activity}" (${record.dateIso}).`
+      `Menyunting sesi presensi "${record.activity}" (${record.dateIso}).`,
     );
   }
 
@@ -459,7 +458,7 @@ export function FieldOperationsHub({
     event.preventDefault();
     if (!presensiDate.trim() || !presensiActivity.trim()) {
       setPresensiError(
-        "Tanggal kegiatan dan nama agenda wajib diisi sebelum menyimpan presensi."
+        "Tanggal kegiatan dan nama agenda wajib diisi sebelum menyimpan presensi.",
       );
       return;
     }
@@ -491,7 +490,7 @@ export function FieldOperationsHub({
     onAnnounce(
       wasEditing
         ? `Sesi presensi "${record.activity}" diperbarui di database SQLite.`
-        : `Sesi presensi "${record.activity}" (${record.dateIso}) disimpan ke database SQLite.`
+        : `Sesi presensi "${record.activity}" (${record.dateIso}) disimpan ke database SQLite.`,
     );
   }
 
@@ -499,7 +498,7 @@ export function FieldOperationsHub({
     const csv = serializeAttendanceCsv(attendanceRecords);
     downloadTextFile("presensi-kkn03.csv", csv, "text/csv;charset=utf-8");
     onAnnounce(
-      "Salinan lengkap presensi-kkn03.csv diunduh dari database SQLite."
+      "Salinan lengkap presensi-kkn03.csv diunduh dari database SQLite.",
     );
   }
 
@@ -509,8 +508,91 @@ export function FieldOperationsHub({
     onAnnounce(
       usedPicker
         ? "File lokal presensi-kkn03.csv berhasil ditimpa tanpa membuat file baru."
-        : "File presensi-kkn03.csv diunduh."
+        : "File presensi-kkn03.csv diunduh.",
     );
+  }
+
+  const attendanceMemberRecap = TEAM_MEMBERS.map((member, index) => {
+    let hadir = 0;
+    let izin = 0;
+    let berhalangan = 0;
+    for (const rec of attendanceRecords) {
+      const status =
+        rec.entries.find((e) => e.memberId === member.id)?.status ?? "Hadir";
+      if (status === "Izin") izin += 1;
+      else if (status === "Berhalangan") berhalangan += 1;
+      else hadir += 1;
+    }
+    const total = hadir + izin + berhalangan;
+    const rate = total > 0 ? Math.round((hadir / total) * 1000) / 10 : 0;
+    return {
+      no: index + 1,
+      id: member.id,
+      name: member.name,
+      role: member.primaryRole,
+      hadir,
+      izin,
+      berhalangan,
+      total,
+      rate,
+    };
+  });
+
+  const sortedRecapRows = recapSortByRate
+    ? [...attendanceMemberRecap].sort(
+        (a, b) => b.rate - a.rate || b.hadir - a.hadir || a.no - b.no,
+      )
+    : attendanceMemberRecap;
+
+  const totalHadirAll = attendanceMemberRecap.reduce((s, r) => s + r.hadir, 0);
+  const totalIzinAll = attendanceMemberRecap.reduce((s, r) => s + r.izin, 0);
+  const totalAbsentAll = attendanceMemberRecap.reduce(
+    (s, r) => s + r.berhalangan,
+    0,
+  );
+  const totalEntriesAll = totalHadirAll + totalIzinAll + totalAbsentAll;
+  const overallPresenceRate =
+    totalEntriesAll > 0
+      ? Math.round((totalHadirAll / totalEntriesAll) * 1000) / 10
+      : 0;
+
+  function handleExportAttendanceRecapCsv() {
+    const csv = toCsvString(
+      [
+        "No",
+        "Nama",
+        "Peran",
+        "Hadir",
+        "Izin",
+        "Berhalangan",
+        "Total Sesi",
+        "Kehadiran (%)",
+      ],
+      [
+        ...attendanceMemberRecap.map((row) => [
+          row.no,
+          row.name,
+          row.role,
+          row.hadir,
+          row.izin,
+          row.berhalangan,
+          row.total,
+          row.rate,
+        ]),
+        [
+          "",
+          "TOTAL TIM",
+          `${TEAM_MEMBERS.length} Anggota`,
+          totalHadirAll,
+          totalIzinAll,
+          totalAbsentAll,
+          attendanceRecords.length,
+          overallPresenceRate,
+        ],
+      ],
+    );
+    downloadTextFile("rekap-absensi-kkn03.csv", csv, "text/csv;charset=utf-8");
+    onAnnounce("Rekap absensi 11 anggota diunduh sebagai CSV.");
   }
 
   // --- Module 3 handlers ---
@@ -518,7 +600,7 @@ export function FieldOperationsHub({
     event.preventDefault();
     if (!reportTitle.trim() || !reportSummary.trim()) {
       setReportError(
-        "Judul bahan dan ringkasan isi laporan wajib diisi sebelum disimpan."
+        "Judul bahan dan ringkasan isi laporan wajib diisi sebelum disimpan.",
       );
       return;
     }
@@ -547,8 +629,8 @@ export function FieldOperationsHub({
               ...item,
               status: item.status === "Draf" ? "Siap Disusun" : "Draf",
             }
-          : item
-      )
+          : item,
+      ),
     );
   }
 
@@ -573,7 +655,7 @@ export function FieldOperationsHub({
     downloadTextFile(
       "bahan-laporan-kkn03-lebakgede.md",
       lines.join("\n"),
-      "text/markdown;charset=utf-8"
+      "text/markdown;charset=utf-8",
     );
     onAnnounce("Kompilasi bahan laporan diunduh dalam format Markdown.");
   }
@@ -689,56 +771,70 @@ export function FieldOperationsHub({
             </p>
           )}
 
-          {!hasCloudSyncEndpoint() && (
-            <details className={styles.syncSetupDetails}>
-              <summary className={styles.syncSetupSummary}>
-                Aktifkan Update Otomatis Web ke Spreadsheet Online (Setup 1x Admin)
-              </summary>
-              <div className={styles.syncSetupBody}>
-                <ol className={styles.syncSetupSteps}>
-                  <li>
-                    Buka Spreadsheet Online presensi-kkn03 lalu pilih menu{" "}
-                    <strong>Ekstensi &rarr; Apps Script</strong>.
-                  </li>
-                  <li>
-                    Tekan <strong>Salin Kode Apps Script</strong> di bawah, tempel
-                    ke editor menggantikan kode lama, lalu klik{" "}
-                    <strong>Deploy &rarr; New deployment &rarr; Web app</strong>{" "}
-                    (<code>Execute as: Me</code>, <code>Who has access: Anyone</code>).
-                  </li>
-                  <li>
-                    Kirim URL <code>/exec</code> hasil Deploy tersebut di chat
-                    atau simpan ke variabel GitHub Actions{" "}
-                    <code>NEXT_PUBLIC_SYNC_API_URL</code> agar setiap klik Simpan,
-                    Edit, dan Hapus di web otomatis masuk ke Spreadsheet Online di
-                    semua perangkat.
-                  </li>
-                </ol>
-                <div className={styles.actionRowWrap}>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    onClick={handleCopyAppsScript}
-                  >
-                    Salin Kode Apps Script
-                  </button>
-                  <a
-                    href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/kkn03-sync.gs`}
-                    download="kkn03-sync.gs"
-                    className={styles.secondaryBtn}
-                    style={{ textDecoration: "none" }}
-                  >
-                    Unduh File kkn03-sync.gs
-                  </a>
-                </div>
-                {appsScriptCopyFeedback && (
-                  <p className={styles.syncSetupFeedback}>
-                    {appsScriptCopyFeedback}
-                  </p>
-                )}
+          <details className={styles.syncSetupDetails}>
+            <summary className={styles.syncSetupSummary}>
+              {hasCloudSyncEndpoint()
+                ? "Perbarui Kode Apps Script & Tab Rekap Spreadsheet (Admin)"
+                : "Aktifkan Update Otomatis Web ke Spreadsheet Online (Setup 1x Admin)"}
+            </summary>
+            <div className={styles.syncSetupBody}>
+              <ol className={styles.syncSetupSteps}>
+                <li>
+                  Buka Spreadsheet Online presensi-kkn03 lalu pilih menu{" "}
+                  <strong>Ekstensi &rarr; Apps Script</strong>.
+                </li>
+                <li>
+                  Tekan <strong>Salin Kode Apps Script</strong> di bawah, tempel
+                  ke editor menggantikan kode lama, lalu klik{" "}
+                  {hasCloudSyncEndpoint() ? (
+                    <>
+                      <strong>
+                        Deploy &rarr; Manage deployments &rarr; Edit (ikon
+                        pensil) &rarr; Version: New version &rarr; Deploy
+                      </strong>{" "}
+                      agar URL <code>/exec</code> tetap sama.
+                    </>
+                  ) : (
+                    <>
+                      <strong>
+                        Deploy &rarr; New deployment &rarr; Web app
+                      </strong>{" "}
+                      (<code>Execute as: Me</code>,{" "}
+                      <code>Who has access: Anyone</code>).
+                    </>
+                  )}
+                </li>
+                <li>
+                  Skrip terbaru otomatis membaca tab{" "}
+                  <code>presensi-kkn03.csv</code> berdasarkan nama (aman walau
+                  urutan tab digeser), menjaga kolom catatan kanan tetap utuh,
+                  serta membuat tab <code>Rekap_Absensi</code> otomatis.
+                </li>
+              </ol>
+              <div className={styles.actionRowWrap}>
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  onClick={handleCopyAppsScript}
+                >
+                  Salin Kode Apps Script
+                </button>
+                <a
+                  href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/kkn03-sync.gs`}
+                  download="kkn03-sync.gs"
+                  className={styles.secondaryBtn}
+                  style={{ textDecoration: "none" }}
+                >
+                  Unduh File kkn03-sync.gs
+                </a>
               </div>
-            </details>
-          )}
+              {appsScriptCopyFeedback && (
+                <p className={styles.syncSetupFeedback}>
+                  {appsScriptCopyFeedback}
+                </p>
+              )}
+            </div>
+          </details>
         </div>
 
         {/* Accessible 4-Tab Bar */}
@@ -950,7 +1046,7 @@ export function FieldOperationsHub({
                       >
                         {rwItem}
                       </button>
-                    )
+                    ),
                   )}
                 </div>
 
@@ -1331,10 +1427,7 @@ export function FieldOperationsHub({
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label
-                      htmlFor="att-activity"
-                      className={styles.fieldLabel}
-                    >
+                    <label htmlFor="att-activity" className={styles.fieldLabel}>
                       Nama Kegiatan / Sesi
                     </label>
                     <input
@@ -1402,9 +1495,9 @@ export function FieldOperationsHub({
                       Arsip Presensi Terpadu ({attendanceRecords.length} Sesi)
                     </h3>
                     <p className={styles.panelLead}>
-                      Tersimpan otomatis ke database SQLite statis (kkn03.sqlite)
-                      dan ditampilkan utuh ke 1 tabel CSV di bawah tanpa perlu
-                      memasukkan tautan atau token.
+                      Tersimpan otomatis ke database SQLite statis
+                      (kkn03.sqlite) dan ditampilkan utuh ke 1 tabel CSV di
+                      bawah tanpa perlu memasukkan tautan atau token.
                     </p>
                   </div>
                   <div className={styles.actionRowWrap}>
@@ -1433,21 +1526,21 @@ export function FieldOperationsHub({
                   <div className={styles.attendanceHistoryList}>
                     {attendanceRecords.map((rec) => {
                       const hadirCount = rec.entries.filter(
-                        (e) => e.status === "Hadir"
+                        (e) => e.status === "Hadir",
                       ).length;
                       const izinNames = rec.entries
                         .filter((e) => e.status === "Izin")
                         .map(
                           (e) =>
-                            TEAM_MEMBERS.find((m) => m.id === e.memberId)?.name ??
-                            e.memberId
+                            TEAM_MEMBERS.find((m) => m.id === e.memberId)
+                              ?.name ?? e.memberId,
                         );
                       const absentNames = rec.entries
                         .filter((e) => e.status === "Berhalangan")
                         .map(
                           (e) =>
-                            TEAM_MEMBERS.find((m) => m.id === e.memberId)?.name ??
-                            e.memberId
+                            TEAM_MEMBERS.find((m) => m.id === e.memberId)
+                              ?.name ?? e.memberId,
                         );
 
                       return (
@@ -1474,7 +1567,10 @@ export function FieldOperationsHub({
                           <h4 className={styles.draftTitle}>{rec.activity}</h4>
                           <p className={styles.draftMeta}>
                             Dicatat oleh {rec.recordedBy} · Diperbarui{" "}
-                            {formatUpdatedTimestamp(rec.updatedAtIso, rec.dateIso)}{" "}
+                            {formatUpdatedTimestamp(
+                              rec.updatedAtIso,
+                              rec.dateIso,
+                            )}{" "}
                             · Hadir {hadirCount} · Izin {izinNames.length} ·
                             Berhalangan {absentNames.length}
                           </p>
@@ -1496,6 +1592,171 @@ export function FieldOperationsHub({
               </div>
             </div>
 
+            {/* Rekap Simpel & Bar Grafik Kehadiran 11 Anggota */}
+            <div className={styles.surfacePanel} style={{ marginTop: 20 }}>
+              <div className={styles.panelHeaderSplit}>
+                <div>
+                  <h3 className={styles.panelHeading}>
+                    Rekap Simpel &amp; Bar Grafik Kehadiran (
+                    {attendanceRecords.length} Sesi)
+                  </h3>
+                  <p className={styles.panelLead}>
+                    Persentase kehadiran, izin, dan berhalangan untuk ke-11
+                    anggota dari seluruh sesi presensi yang tersinkron.
+                  </p>
+                </div>
+
+                <div className={styles.actionRowWrap}>
+                  <button
+                    type="button"
+                    aria-pressed={recapSortByRate}
+                    className={`${styles.filterChip} ${
+                      recapSortByRate ? styles.filterChipActive : ""
+                    }`}
+                    onClick={() => setRecapSortByRate((prev) => !prev)}
+                  >
+                    {recapSortByRate
+                      ? "Urutan: Kehadiran Tertinggi"
+                      : "Urutan: Bawaan Tim"}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    disabled={attendanceRecords.length === 0}
+                    onClick={handleExportAttendanceRecapCsv}
+                  >
+                    Unduh Rekap (.csv)
+                  </button>
+                </div>
+              </div>
+
+              <div className={styles.attRecapKpiGrid}>
+                <div className={styles.attRecapKpiCard}>
+                  <span className={styles.attRecapKpiLabel}>Total Sesi</span>
+                  <strong className={styles.attRecapKpiVal}>
+                    {attendanceRecords.length}
+                  </strong>
+                </div>
+                <div className={styles.attRecapKpiCard}>
+                  <span className={styles.attRecapKpiLabel}>Total Hadir</span>
+                  <strong
+                    className={`${styles.attRecapKpiVal} ${styles.attValGreen}`}
+                  >
+                    {totalHadirAll}
+                  </strong>
+                </div>
+                <div className={styles.attRecapKpiCard}>
+                  <span className={styles.attRecapKpiLabel}>
+                    Izin / Berhalangan
+                  </span>
+                  <strong className={styles.attRecapKpiVal}>
+                    {totalIzinAll} / {totalAbsentAll}
+                  </strong>
+                </div>
+                <div className={styles.attRecapKpiCard}>
+                  <span className={styles.attRecapKpiLabel}>
+                    Rata-rata Kehadiran
+                  </span>
+                  <strong className={styles.attRecapKpiVal}>
+                    {overallPresenceRate}%
+                  </strong>
+                </div>
+              </div>
+
+              <div
+                className={styles.attLegendRow}
+                aria-label="Keterangan warna grafik"
+              >
+                <span className={styles.attLegendItem}>
+                  <span
+                    className={`${styles.attLegendDot} ${styles.attSegHadir}`}
+                  />
+                  <span>Hadir</span>
+                </span>
+                <span className={styles.attLegendItem}>
+                  <span
+                    className={`${styles.attLegendDot} ${styles.attSegIzin}`}
+                  />
+                  <span>Izin</span>
+                </span>
+                <span className={styles.attLegendItem}>
+                  <span
+                    className={`${styles.attLegendDot} ${styles.attSegAbsent}`}
+                  />
+                  <span>Berhalangan</span>
+                </span>
+              </div>
+
+              <div
+                className={styles.attBarList}
+                role="list"
+                aria-label="Grafik batang kehadiran 11 anggota KKN 03"
+              >
+                {sortedRecapRows.map((row) => {
+                  const hadirPct =
+                    row.total > 0 ? (row.hadir / row.total) * 100 : 0;
+                  const izinPct =
+                    row.total > 0 ? (row.izin / row.total) * 100 : 0;
+                  const absentPct =
+                    row.total > 0 ? (row.berhalangan / row.total) * 100 : 0;
+
+                  return (
+                    <div
+                      key={`recap-${row.id}`}
+                      role="listitem"
+                      className={styles.attBarRow}
+                    >
+                      <div className={styles.attBarHeader}>
+                        <div className={styles.attBarMember}>
+                          <strong className={styles.attBarName}>
+                            {row.name}
+                          </strong>
+                          <span className={styles.attBarRole}>{row.role}</span>
+                        </div>
+                        <div className={styles.attBarNumbers}>
+                          <strong className={styles.attBarPct}>
+                            {row.rate}%
+                          </strong>
+                          <span className={styles.attBarCounts}>
+                            H {row.hadir} · I {row.izin} · B {row.berhalangan}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div
+                        role="img"
+                        aria-label={`${row.name}: ${row.hadir} Hadir, ${row.izin} Izin, ${row.berhalangan} Berhalangan dari ${row.total} sesi (${row.rate}%)`}
+                        className={styles.attBarTrack}
+                      >
+                        {row.total > 0 ? (
+                          <>
+                            {row.hadir > 0 && (
+                              <span
+                                className={`${styles.attBarSeg} ${styles.attSegHadir}`}
+                                style={{ width: `${hadirPct}%` }}
+                              />
+                            )}
+                            {row.izin > 0 && (
+                              <span
+                                className={`${styles.attBarSeg} ${styles.attSegIzin}`}
+                                style={{ width: `${izinPct}%` }}
+                              />
+                            )}
+                            {row.berhalangan > 0 && (
+                              <span
+                                className={`${styles.attBarSeg} ${styles.attSegAbsent}`}
+                                style={{ width: `${absentPct}%` }}
+                              />
+                            )}
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Full 16-Column Live 1-CSV Preview Table */}
             <div className={styles.surfacePanel} style={{ marginTop: 20 }}>
               <div className={styles.panelHeaderSplit}>
@@ -1506,9 +1767,9 @@ export function FieldOperationsHub({
                   </h3>
                   <p className={styles.panelLead}>
                     Seluruh kolom tanggal, waktu update, agenda, pencatat, serta
-                    status ke-11 anggota ditarik otomatis dari spreadsheet online
-                    bersama (presensi-kkn03) setiap 30 detik agar semua HP selalu
-                    melihat baris terbaru tanpa membuat file baru.
+                    status ke-11 anggota ditarik otomatis dari spreadsheet
+                    online bersama (presensi-kkn03) setiap 30 detik agar semua
+                    HP selalu melihat baris terbaru tanpa membuat file baru.
                   </p>
                 </div>
 
@@ -1572,7 +1833,7 @@ export function FieldOperationsHub({
                           <td>
                             {formatUpdatedTimestamp(
                               rec.updatedAtIso,
-                              rec.dateIso
+                              rec.dateIso,
                             )}
                           </td>
                           <td>{rec.activity}</td>
@@ -1734,8 +1995,8 @@ export function FieldOperationsHub({
                       Daftar Bahan Laporan ({reportMaterials.length})
                     </h3>
                     <p className={styles.panelLead}>
-                      Ekspor ke Markdown (.md) untuk langsung disalin ke
-                      dokumen laporan resmi KKN 03.
+                      Ekspor ke Markdown (.md) untuk langsung disalin ke dokumen
+                      laporan resmi KKN 03.
                     </p>
                   </div>
                   <div className={styles.actionRowWrap}>
