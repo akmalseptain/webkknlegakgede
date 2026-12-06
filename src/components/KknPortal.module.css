@@ -3444,3 +3444,47 @@
 :global([data-theme="dark"]) .attSegAbsent {
   background-color: #ef4444;
 }
+
+.prodiPanel {
+  margin-bottom: 24px;
+}
+
+.prodiMetaBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--secondary);
+}
+
+.prodiMetaText {
+  font-size: 0.9rem;
+  color: var(--foreground);
+  line-height: 1.5;
+}
+
+.prodiMetaSub {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
+
+.prodiEmptyTag {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--amber-soft-bg);
+  color: var(--amber-soft-text);
+}
+
+.prodiCodeBadge {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}

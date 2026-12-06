@@ -7,6 +7,8 @@ import {
   DRIVE_FOLDERS,
   type DriveFileEntry,
   type DriveManifest,
+  PRODI_SCHEDULES,
+  type ProdiId,
   type RwCode,
   TEAM_MEMBERS,
 } from "@/data/kkn-data";
@@ -32,6 +34,20 @@ import styles from "./KknPortal.module.css";
 type RwFilter = "Semua" | RwCode;
 
 const RW_FILTERS: RwFilter[] = ["Semua", "RW 08", "RW 09", "RW 10", "RW 11"];
+
+function inferProdiLabel(item: DriveFileEntry): string {
+  if (item.prodi?.trim()) return item.prodi.trim();
+  const lower = item.name.toLowerCase();
+  if (lower.includes("teknik komputer")) return "Teknik Komputer";
+  if (lower.includes("ilmu komunikasi") || lower.includes("ilkom")) {
+    return "Ilmu Komunikasi";
+  }
+  if (lower.includes("sastra inggris") || lower.includes("sasing")) {
+    return "Sastra Inggris";
+  }
+  if (lower.includes("sistem informasi")) return "Sistem Informasi";
+  return "";
+}
 
 interface CourseScheduleSectionProps {
   manifest: DriveManifest;
@@ -59,6 +75,17 @@ export function CourseScheduleSection({
     getDraftsSnapshot,
     getDraftsServerSnapshot,
   );
+
+  const [activeProdiId, setActiveProdiId] =
+    useState<ProdiId>("teknik-komputer");
+  const [prodiFormOpen, setProdiFormOpen] = useState(false);
+  const [prodiDay, setProdiDay] = useState<DayOfWeek>("Senin");
+  const [prodiCourseName, setProdiCourseName] = useState("");
+  const [prodiStartTime, setProdiStartTime] = useState("08:00");
+  const [prodiEndTime, setProdiEndTime] = useState("10:30");
+  const [prodiMode, setProdiMode] =
+    useState<CourseScheduleItem["mode"]>("Kampus");
+  const [prodiFormError, setProdiFormError] = useState<string | null>(null);
 
   const [selectedMemberId, setSelectedMemberId] = useState<string>(
     TEAM_MEMBERS[0].id,
@@ -100,6 +127,35 @@ export function CourseScheduleSection({
     };
   }, [previewFile]);
 
+  const activeProdi =
+    PRODI_SCHEDULES.find((prodi) => prodi.id === activeProdiId) ??
+    PRODI_SCHEDULES[0];
+
+  const activeProdiCustomCourses = courses
+    .filter((item) => item.memberId === `prodi:${activeProdi.id}`)
+    .sort((a, b) => {
+      const dayDiff = DAYS_OF_WEEK.indexOf(a.day) - DAYS_OF_WEEK.indexOf(b.day);
+      if (dayDiff !== 0) return dayDiff;
+      return a.startTime.localeCompare(b.startTime);
+    });
+
+  const activeProdiDriveFiles = manifest.folders.jadwalKelas.items.filter(
+    (item) =>
+      inferProdiLabel(item).toLowerCase() === activeProdi.name.toLowerCase(),
+  );
+
+  const activeProdiTotalCourses =
+    activeProdi.courses.length + activeProdiCustomCourses.length;
+
+  const activeProdiTotalSks = activeProdi.courses.reduce(
+    (sum, course) => sum + (course.sks ?? 0),
+    0,
+  );
+
+  const memberCoursesOnly = courses.filter((item) =>
+    TEAM_MEMBERS.some((member) => member.id === item.memberId),
+  );
+
   const activeMember =
     TEAM_MEMBERS.find((member) => member.id === selectedMemberId) ??
     TEAM_MEMBERS[0];
@@ -126,6 +182,59 @@ export function CourseScheduleSection({
       item.rw === "Semua RW" ||
       item.rw === activeRwFilter,
   );
+
+  function handleProdiKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % PRODI_SCHEDULES.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + PRODI_SCHEDULES.length) % PRODI_SCHEDULES.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = PRODI_SCHEDULES.length - 1;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const target = PRODI_SCHEDULES[nextIndex];
+    setActiveProdiId(target.id);
+    document.getElementById(`tab-prodi-${target.id}`)?.focus();
+  }
+
+  function handleAddProdiCourse(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (
+      !prodiCourseName.trim() ||
+      !prodiStartTime.trim() ||
+      !prodiEndTime.trim()
+    ) {
+      setProdiFormError(
+        "Nama mata kuliah, jam mulai, dan jam selesai wajib diisi.",
+      );
+      return;
+    }
+
+    const nextCourse: CourseScheduleItem = {
+      id: `prodi-${activeProdi.id}-${Date.now()}`,
+      memberId: `prodi:${activeProdi.id}`,
+      day: prodiDay,
+      startTime: prodiStartTime.trim(),
+      endTime: prodiEndTime.trim(),
+      courseName: prodiCourseName.trim(),
+      mode: prodiMode,
+    };
+
+    addCourseSchedule(nextCourse);
+    setProdiCourseName("");
+    setProdiFormError(null);
+    setProdiFormOpen(false);
+    onAnnounce(
+      `Mata kuliah "${nextCourse.courseName}" ditambahkan ke jadwal prodi ${activeProdi.name}.`,
+    );
+  }
 
   function handleAddCourse(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -166,6 +275,19 @@ export function CourseScheduleSection({
         "Mode",
       ],
       courses.map((item) => {
+        if (item.memberId.startsWith("prodi:")) {
+          const pid = item.memberId.slice("prodi:".length);
+          const prodiInfo = PRODI_SCHEDULES.find((p) => p.id === pid);
+          return [
+            prodiInfo ? `Prodi ${prodiInfo.name}` : item.memberId,
+            "Program Studi",
+            item.day,
+            item.startTime,
+            item.endTime,
+            item.courseName,
+            item.mode,
+          ];
+        }
         const owner = TEAM_MEMBERS.find((m) => m.id === item.memberId);
         return [
           owner?.name ?? item.memberId,
@@ -305,6 +427,338 @@ export function CourseScheduleSection({
           </div>
         </div>
 
+        {/* Jadwal 4 Program Studi: Teknik Komputer, Ilmu Komunikasi, Sastra Inggris, Sistem Informasi */}
+        <div className={`${styles.surfacePanel} ${styles.prodiPanel}`}>
+          <div className={styles.panelHeaderSplit}>
+            <div>
+              <p className={styles.microLabelLeft}>
+                Jadwal Kuliah Berdasarkan Program Studi
+              </p>
+              <h3 className={styles.panelHeading}>
+                4 Program Studi KKN 03 Lebakgede
+              </h3>
+              <p className={styles.panelLead}>
+                Daftar jadwal kelas untuk Teknik Komputer, Ilmu Komunikasi,
+                Sastra Inggris, dan Sistem Informasi. Saat ini baru Teknik
+                Komputer yang datanya sudah tersedia.
+              </p>
+            </div>
+            <span className={styles.statusNeutral}>
+              {activeProdiTotalCourses > 0
+                ? `${activeProdiTotalCourses} Mata Kuliah`
+                : "Menunggu Data"}
+            </span>
+          </div>
+
+          <div
+            className={styles.opsTabList}
+            role="tablist"
+            aria-label="Pilih program studi KKN 03"
+          >
+            {PRODI_SCHEDULES.map((prodi, idx) => {
+              const isSelected = prodi.id === activeProdi.id;
+              const customCount = courses.filter(
+                (c) => c.memberId === `prodi:${prodi.id}`,
+              ).length;
+              const total = prodi.courses.length + customCount;
+              const driveCount = manifest.folders.jadwalKelas.items.filter(
+                (item) =>
+                  inferProdiLabel(item).toLowerCase() ===
+                  prodi.name.toLowerCase(),
+              ).length;
+              return (
+                <button
+                  key={prodi.id}
+                  id={`tab-prodi-${prodi.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-controls={`tabpanel-prodi-${prodi.id}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => {
+                    setActiveProdiId(prodi.id);
+                    setProdiFormOpen(false);
+                    setProdiFormError(null);
+                  }}
+                  onKeyDown={(e) => handleProdiKeyDown(e, idx)}
+                  className={`${styles.opsTabBtn} ${
+                    isSelected ? styles.opsTabBtnActive : ""
+                  }`}
+                >
+                  <span>{prodi.name}</span>
+                  {total > 0 ? (
+                    <span className={styles.opsTabTag}>{total} MK</span>
+                  ) : driveCount > 0 ? (
+                    <span className={styles.opsTabTag}>{driveCount} File</span>
+                  ) : (
+                    <span className={styles.prodiEmptyTag}>Belum ada data</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            id={`tabpanel-prodi-${activeProdi.id}`}
+            role="tabpanel"
+            aria-labelledby={`tab-prodi-${activeProdi.id}`}
+          >
+            <div className={styles.prodiMetaBar}>
+              <div className={styles.prodiMetaText}>
+                <strong>{activeProdi.name}</strong>
+                {activeProdi.memberNames.length > 0 && (
+                  <>
+                    {" · "}
+                    <span className={styles.prodiMetaSub}>
+                      Anggota: {activeProdi.memberNames.join(", ")}
+                    </span>
+                  </>
+                )}
+                {activeProdiTotalSks > 0 && (
+                  <>
+                    {" · "}
+                    <span className={styles.prodiMetaSub}>
+                      {activeProdiTotalSks} SKS
+                    </span>
+                  </>
+                )}
+                {" · "}
+                <span className={styles.prodiMetaSub}>
+                  Sumber: {activeProdi.sourceLabel}
+                </span>
+              </div>
+
+              <div className={styles.actionRowWrap}>
+                {activeProdiDriveFiles.length > 0 && (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={() => setPreviewFile(activeProdiDriveFiles[0])}
+                  >
+                    Lihat File Jadwal
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  aria-expanded={prodiFormOpen}
+                  onClick={() => {
+                    setProdiFormOpen((prev) => !prev);
+                    setProdiFormError(null);
+                  }}
+                >
+                  {prodiFormOpen
+                    ? "Tutup Form Prodi"
+                    : `Input Jadwal ${activeProdi.name}`}
+                </button>
+              </div>
+            </div>
+
+            {activeProdiTotalCourses > 0 ? (
+              <div className={styles.tableScrollWrap}>
+                <table className={styles.dataTable}>
+                  <thead>
+                    <tr>
+                      <th>Kode</th>
+                      <th>Hari</th>
+                      <th>Jam</th>
+                      <th>Mata Kuliah</th>
+                      <th>SKS</th>
+                      <th>Ruang</th>
+                      <th>Dosen</th>
+                      <th>Mode / Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeProdi.courses.map((course) => (
+                      <tr
+                        key={`${activeProdi.id}-${course.code ?? course.courseName}`}
+                      >
+                        <td>
+                          <span className={styles.prodiCodeBadge}>
+                            {course.code ?? "-"}
+                          </span>
+                        </td>
+                        <td>{course.day}</td>
+                        <td style={{ whiteSpace: "nowrap" }}>
+                          {course.startTime} - {course.endTime}
+                        </td>
+                        <td>{course.courseName}</td>
+                        <td>{course.sks ?? "-"}</td>
+                        <td>{course.room ?? "-"}</td>
+                        <td>{course.lecturer ?? "-"}</td>
+                        <td>{course.mode}</td>
+                      </tr>
+                    ))}
+                    {activeProdiCustomCourses.map((course) => (
+                      <tr key={course.id}>
+                        <td>
+                          <span className={styles.prodiCodeBadge}>
+                            Tambahan
+                          </span>
+                        </td>
+                        <td>{course.day}</td>
+                        <td>
+                          {course.startTime} - {course.endTime}
+                        </td>
+                        <td>{course.courseName}</td>
+                        <td>-</td>
+                        <td>-</td>
+                        <td>-</td>
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.deleteBtn}
+                            onClick={() => removeCourseSchedule(course.id)}
+                            aria-label={`Hapus mata kuliah prodi ${course.courseName}`}
+                          >
+                            Hapus
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : activeProdiDriveFiles.length > 0 ? (
+              <div className={styles.emptyCard}>
+                <h4 className={styles.emptyTitle}>
+                  File jadwal {activeProdi.name} ditemukan di Google Drive
+                </h4>
+                <p className={styles.emptyDesc}>
+                  Berkas {activeProdiDriveFiles.map((f) => f.name).join(", ")}{" "}
+                  sudah masuk di folder JADWAL KELAS dan siap disalin ke tabel.
+                </p>
+              </div>
+            ) : (
+              <div className={styles.emptyCard}>
+                <h4 className={styles.emptyTitle}>
+                  Belum ada data jadwal {activeProdi.name}
+                </h4>
+                <p className={styles.emptyDesc}>{activeProdi.emptyNote}</p>
+              </div>
+            )}
+
+            {prodiFormOpen && (
+              <form
+                onSubmit={handleAddProdiCourse}
+                className={styles.draftForm}
+                noValidate
+              >
+                <h4 className={styles.formSubHeading}>
+                  Tambah Mata Kuliah Prodi {activeProdi.name}
+                </h4>
+
+                <div className={styles.formGrid}>
+                  <div className={styles.fieldGroup}>
+                    <label
+                      htmlFor="prodi-course-day"
+                      className={styles.fieldLabel}
+                    >
+                      Hari Prodi
+                    </label>
+                    <select
+                      id="prodi-course-day"
+                      value={prodiDay}
+                      onChange={(e) => setProdiDay(e.target.value as DayOfWeek)}
+                      className={styles.fieldInput}
+                    >
+                      {DAYS_OF_WEEK.map((day) => (
+                        <option key={day} value={day}>
+                          {day}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label
+                      htmlFor="prodi-course-mode"
+                      className={styles.fieldLabel}
+                    >
+                      Sistem Kuliah Prodi
+                    </label>
+                    <select
+                      id="prodi-course-mode"
+                      value={prodiMode}
+                      onChange={(e) =>
+                        setProdiMode(
+                          e.target.value as CourseScheduleItem["mode"],
+                        )
+                      }
+                      className={styles.fieldInput}
+                    >
+                      <option value="Kampus">Kampus (Tatap Muka)</option>
+                      <option value="Daring">Daring (Online)</option>
+                    </select>
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label
+                      htmlFor="prodi-course-start"
+                      className={styles.fieldLabel}
+                    >
+                      Jam Mulai Prodi
+                    </label>
+                    <input
+                      id="prodi-course-start"
+                      type="time"
+                      value={prodiStartTime}
+                      onChange={(e) => setProdiStartTime(e.target.value)}
+                      className={styles.fieldInput}
+                    />
+                  </div>
+
+                  <div className={styles.fieldGroup}>
+                    <label
+                      htmlFor="prodi-course-end"
+                      className={styles.fieldLabel}
+                    >
+                      Jam Selesai Prodi
+                    </label>
+                    <input
+                      id="prodi-course-end"
+                      type="time"
+                      value={prodiEndTime}
+                      onChange={(e) => setProdiEndTime(e.target.value)}
+                      className={styles.fieldInput}
+                    />
+                  </div>
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label
+                    htmlFor="prodi-course-name"
+                    className={styles.fieldLabel}
+                  >
+                    Nama Mata Kuliah Prodi
+                  </label>
+                  <input
+                    id="prodi-course-name"
+                    type="text"
+                    value={prodiCourseName}
+                    onChange={(e) => setProdiCourseName(e.target.value)}
+                    placeholder={`Contoh: Mata Kuliah ${activeProdi.name}`}
+                    className={styles.fieldInput}
+                  />
+                </div>
+
+                {prodiFormError && (
+                  <p role="alert" className={styles.errorText}>
+                    {prodiFormError}
+                  </p>
+                )}
+
+                <div className={styles.formActions}>
+                  <button type="submit" className={styles.primaryBtn}>
+                    Simpan Jadwal Prodi
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+
         <div className={styles.courseWorkspaceGrid}>
           {/* 11-member selector */}
           <div className={styles.surfacePanel}>
@@ -357,15 +811,15 @@ export function CourseScheduleSection({
             {showAllMembers ? (
               <div>
                 <h3 className={styles.panelHeading}>
-                  Ringkasan Jadwal Kuliah Semua Anggota ({courses.length} Mata
-                  Kuliah)
+                  Ringkasan Jadwal Kuliah Semua Anggota (
+                  {memberCoursesOnly.length} Mata Kuliah)
                 </h3>
                 <p className={styles.panelLead}>
                   Menampilkan seluruh jadwal kuliah yang telah dicatat oleh
                   anggota Kelompok 3.
                 </p>
 
-                {courses.length === 0 ? (
+                {memberCoursesOnly.length === 0 ? (
                   <div className={styles.emptyCard}>
                     <h4 className={styles.emptyTitle}>
                       Belum ada jadwal mata kuliah yang disimpan
@@ -389,7 +843,7 @@ export function CourseScheduleSection({
                         </tr>
                       </thead>
                       <tbody>
-                        {courses.map((item) => {
+                        {memberCoursesOnly.map((item) => {
                           const owner = TEAM_MEMBERS.find(
                             (m) => m.id === item.memberId,
                           );
@@ -716,7 +1170,7 @@ export function CourseScheduleSection({
                     <div className={styles.photoBody}>
                       <div className={styles.draftTop}>
                         <span className={styles.roleTag}>
-                          {item.prodi || item.rw || "JADWAL KELAS"}
+                          {inferProdiLabel(item) || item.rw || "JADWAL KELAS"}
                         </span>
                         <span className={styles.draftBadge}>
                           {dateLabel || "Google Drive"}
@@ -904,7 +1358,9 @@ export function CourseScheduleSection({
             <div className={styles.modalHeader}>
               <div>
                 <span className={styles.roleTag}>
-                  {previewFile.prodi || previewFile.rw || "JADWAL KELAS"}
+                  {inferProdiLabel(previewFile) ||
+                    previewFile.rw ||
+                    "JADWAL KELAS"}
                 </span>
                 <h3
                   id="schedule-preview-title"

@@ -410,6 +410,136 @@ export const DAYS_OF_WEEK = [
 
 export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
 
+export type ProdiId =
+  "teknik-komputer" | "ilmu-komunikasi" | "sastra-inggris" | "sistem-informasi";
+
+export interface ProdiCourseEntry {
+  code?: string;
+  day: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  courseName: string;
+  sks?: number;
+  room?: string;
+  lecturer?: string;
+  mode: "Kampus" | "Daring";
+}
+
+export interface ProdiScheduleInfo {
+  id: ProdiId;
+  name: string;
+  sourceLabel: string;
+  memberNames: string[];
+  emptyNote: string;
+  courses: ProdiCourseEntry[];
+}
+
+export const PRODI_SCHEDULES: ProdiScheduleInfo[] = [
+  {
+    id: "teknik-komputer",
+    name: "Teknik Komputer",
+    sourceLabel: "Jadwal Kelas Teknik Komputer.jpg",
+    memberNames: ["Akmal", "Refan", "Abdul", "Ibrahim", "Reza"],
+    emptyNote:
+      "Data jadwal kelas Teknik Komputer sudah terisi (6 mata kuliah, 16 SKS).",
+    courses: [
+      {
+        code: "08135",
+        day: "Senin",
+        startTime: "08:40",
+        endTime: "11:10",
+        courseName: "Pengembangan Profesionalisme",
+        sks: 3,
+        room: "P-R4522",
+        lecturer: "Kristina Wardhani, S.E., M.M.",
+        mode: "Kampus",
+      },
+      {
+        code: "08133",
+        day: "Selasa",
+        startTime: "09:30",
+        endTime: "12:00",
+        courseName: "Komunikasi dan Keorganisasian",
+        sks: 3,
+        room: "P-R4507",
+        lecturer: "Inggar Prayoga, S.I.Kom., M.I.Kom",
+        mode: "Kampus",
+      },
+      {
+        code: "08107",
+        day: "Rabu",
+        startTime: "08:40",
+        endTime: "11:10",
+        courseName: "Kapita Selekta",
+        sks: 3,
+        room: "TM-R4522",
+        lecturer: "Mochamad Fajar Wicaksono, S.Kom., M.Kom",
+        mode: "Kampus",
+      },
+      {
+        code: "08132",
+        day: "Rabu",
+        startTime: "13:40",
+        endTime: "16:10",
+        courseName: "Manajemen Jaringan",
+        sks: 3,
+        room: "TM-11.010",
+        lecturer: "Angga Friyanto, S.Kom., M.T.",
+        mode: "Kampus",
+      },
+      {
+        code: "08131",
+        day: "Kamis",
+        startTime: "08:40",
+        endTime: "12:00",
+        courseName: "Kontrol Cerdas",
+        sks: 2,
+        room: "P-R4511",
+        lecturer: "Mochamad Fajar Wicaksono, S.Kom., M.Kom",
+        mode: "Kampus",
+      },
+      {
+        code: "08134",
+        day: "Jumat",
+        startTime: "13:40",
+        endTime: "17:00",
+        courseName: "Routing dan Switching II",
+        sks: 2,
+        room: "P-LAB-CISCO",
+        lecturer: "Dr. Susmini Indriani Lestariningati, S.T, M.T.",
+        mode: "Kampus",
+      },
+    ],
+  },
+  {
+    id: "ilmu-komunikasi",
+    name: "Ilmu Komunikasi",
+    sourceLabel: "Folder Drive JADWAL KELAS",
+    memberNames: [],
+    emptyNote:
+      "Data jadwal kelas Ilmu Komunikasi belum tersedia. Saat ini baru jadwal Teknik Komputer yang sudah memiliki data.",
+    courses: [],
+  },
+  {
+    id: "sastra-inggris",
+    name: "Sastra Inggris",
+    sourceLabel: "Folder Drive JADWAL KELAS",
+    memberNames: [],
+    emptyNote:
+      "Data jadwal kelas Sastra Inggris belum tersedia. Saat ini baru jadwal Teknik Komputer yang sudah memiliki data.",
+    courses: [],
+  },
+  {
+    id: "sistem-informasi",
+    name: "Sistem Informasi",
+    sourceLabel: "Folder Drive JADWAL KELAS",
+    memberNames: [],
+    emptyNote:
+      "Data jadwal kelas Sistem Informasi belum tersedia. Saat ini baru jadwal Teknik Komputer yang sudah memiliki data.",
+    courses: [],
+  },
+];
+
 export const REPORT_CATEGORIES = [
   "Edukasi Sampah Warga",
   "Koordinasi Wilayah RW 08-11",

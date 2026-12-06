@@ -570,6 +570,19 @@ function collectMedia_(folder, items, depth) {
   while (subs.hasNext()) collectMedia_(subs.next(), items, depth + 1);
 }
 
+function inferProdiFromFileName_(name) {
+  const lower = String(name || "").toLowerCase();
+  if (lower.indexOf("teknik komputer") >= 0) return "Teknik Komputer";
+  if (lower.indexOf("ilmu komunikasi") >= 0 || lower.indexOf("ilkom") >= 0) {
+    return "Ilmu Komunikasi";
+  }
+  if (lower.indexOf("sastra inggris") >= 0 || lower.indexOf("sasing") >= 0) {
+    return "Sastra Inggris";
+  }
+  if (lower.indexOf("sistem informasi") >= 0) return "Sistem Informasi";
+  return "";
+}
+
 function collectJadwal_(folder, items, depth, prodiLabel) {
   const files = folder.getFiles();
   while (files.hasNext()) {
@@ -577,13 +590,14 @@ function collectJadwal_(folder, items, depth, prodiLabel) {
     const type = f.getMimeType();
     if (type === "application/vnd.google-apps.folder") continue;
     const id = f.getId();
+    const name = f.getName();
     items.push({
       id: id,
-      name: f.getName(),
+      name: name,
       mimeType: type,
       modifiedTime: f.getLastUpdated().toISOString(),
       rw: "Semua RW",
-      prodi: prodiLabel || "",
+      prodi: prodiLabel || inferProdiFromFileName_(name),
       url: "https://drive.google.com/file/d/" + id + "/view",
       thumbnailUrl: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1000",
     });
