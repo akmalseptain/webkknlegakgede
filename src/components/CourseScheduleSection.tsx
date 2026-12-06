@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   DAYS_OF_WEEK,
   type DayOfWeek,
   DRIVE_FOLDERS,
+  type DriveFileEntry,
   type DriveManifest,
   type RwCode,
   TEAM_MEMBERS,
 } from "@/data/kkn-data";
+import { trapModalFocus } from "@/lib/focus-trap";
 import {
   addCourseSchedule,
   addScheduleDraft,
@@ -24,7 +26,7 @@ import {
   subscribeStore,
   toCsvString,
 } from "@/lib/local-store";
-import { ExternalArrowIcon, FolderIcon, RefreshIcon } from "./Icons";
+import { CloseIcon, ExternalArrowIcon, FolderIcon, RefreshIcon } from "./Icons";
 import styles from "./KknPortal.module.css";
 
 type RwFilter = "Semua" | RwCode;
@@ -49,17 +51,17 @@ export function CourseScheduleSection({
   const courses = useSyncExternalStore(
     subscribeStore,
     getCoursesSnapshot,
-    getCoursesServerSnapshot
+    getCoursesServerSnapshot,
   );
 
   const drafts = useSyncExternalStore(
     subscribeStore,
     getDraftsSnapshot,
-    getDraftsServerSnapshot
+    getDraftsServerSnapshot,
   );
 
   const [selectedMemberId, setSelectedMemberId] = useState<string>(
-    TEAM_MEMBERS[0].id
+    TEAM_MEMBERS[0].id,
   );
   const [showAllMembers, setShowAllMembers] = useState(false);
 
@@ -73,9 +75,11 @@ export function CourseScheduleSection({
 
   // Drive JADWAL KELAS sync + optional local agenda draft composer
   const [syncState, setSyncState] = useState<"idle" | "loading" | "error">(
-    "idle"
+    "idle",
   );
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [previewFile, setPreviewFile] = useState<DriveFileEntry | null>(null);
+  const previewModalRef = useRef<HTMLDivElement>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftRw, setDraftRw] = useState<LocalScheduleDraft["rw"]>("RW 08");
@@ -84,6 +88,18 @@ export function CourseScheduleSection({
   const [draftPic, setDraftPic] = useState("Akmal");
   const [draftFormError, setDraftFormError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!previewFile || !previewModalRef.current) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const release = trapModalFocus(previewModalRef.current, () =>
+      setPreviewFile(null),
+    );
+    return () => {
+      release();
+      previouslyFocused?.focus();
+    };
+  }, [previewFile]);
+
   const activeMember =
     TEAM_MEMBERS.find((member) => member.id === selectedMemberId) ??
     TEAM_MEMBERS[0];
@@ -91,8 +107,7 @@ export function CourseScheduleSection({
   const memberCourses = courses
     .filter((item) => item.memberId === activeMember.id)
     .sort((a, b) => {
-      const dayDiff =
-        DAYS_OF_WEEK.indexOf(a.day) - DAYS_OF_WEEK.indexOf(b.day);
+      const dayDiff = DAYS_OF_WEEK.indexOf(a.day) - DAYS_OF_WEEK.indexOf(b.day);
       if (dayDiff !== 0) return dayDiff;
       return a.startTime.localeCompare(b.startTime);
     });
@@ -102,21 +117,21 @@ export function CourseScheduleSection({
       activeRwFilter === "Semua" ||
       !item.rw ||
       item.rw === "Semua RW" ||
-      item.rw === activeRwFilter
+      item.rw === activeRwFilter,
   );
 
   const visibleDrafts = drafts.filter(
     (item) =>
       activeRwFilter === "Semua" ||
       item.rw === "Semua RW" ||
-      item.rw === activeRwFilter
+      item.rw === activeRwFilter,
   );
 
   function handleAddCourse(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!courseName.trim() || !startTime.trim() || !endTime.trim()) {
       setCourseFormError(
-        "Nama mata kuliah, jam mulai, dan jam selesai wajib diisi."
+        "Nama mata kuliah, jam mulai, dan jam selesai wajib diisi.",
       );
       return;
     }
@@ -135,13 +150,21 @@ export function CourseScheduleSection({
     setCourseName("");
     setCourseFormError(null);
     onAnnounce(
-      `Mata kuliah "${nextCourse.courseName}" ditambahkan ke jadwal ${activeMember.name}.`
+      `Mata kuliah "${nextCourse.courseName}" ditambahkan ke jadwal ${activeMember.name}.`,
     );
   }
 
   function exportCoursesCsv() {
     const csv = toCsvString(
-      ["Anggota", "Peran", "Hari", "Jam Mulai", "Jam Selesai", "Mata Kuliah", "Mode"],
+      [
+        "Anggota",
+        "Peran",
+        "Hari",
+        "Jam Mulai",
+        "Jam Selesai",
+        "Mata Kuliah",
+        "Mode",
+      ],
       courses.map((item) => {
         const owner = TEAM_MEMBERS.find((m) => m.id === item.memberId);
         return [
@@ -153,15 +176,22 @@ export function CourseScheduleSection({
           item.courseName,
           item.mode,
         ];
-      })
+      }),
     );
     downloadTextFile(
       "jadwal-kuliah-anggota-kkn03.csv",
       csv,
-      "text/csv;charset=utf-8"
+      "text/csv;charset=utf-8",
     );
     onAnnounce("File CSV jadwal mata kuliah seluruh anggota diunduh.");
   }
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_SYNC_API_URL?.trim()) {
+      void refreshDriveManifest();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sinkron awal saat halaman dibuka
+  }, []);
 
   async function refreshDriveManifest() {
     setSyncState("loading");
@@ -175,15 +205,30 @@ export function CourseScheduleSection({
         throw new Error(`Status HTTP ${response.status}`);
       }
       const nextManifest = (await response.json()) as DriveManifest;
+      const syncUrl = process.env.NEXT_PUBLIC_SYNC_API_URL?.trim();
+      if (syncUrl) {
+        try {
+          const live = await fetch(`${syncUrl}?action=jadwal`, {
+            cache: "no-store",
+          });
+          const data = (await live.json()) as { items?: DriveFileEntry[] };
+          if (Array.isArray(data.items)) {
+            nextManifest.folders.jadwalKelas.items = data.items;
+            nextManifest.lastCheckedIso = new Date().toISOString();
+          }
+        } catch {
+          /* endpoint lama atau offline: tetap pakai manifest statis */
+        }
+      }
       onManifestUpdate(nextManifest);
       setSyncState("idle");
       onAnnounce(
-        `Manifest folder JADWAL KELAS diperbarui: ${nextManifest.folders.jadwalKelas.items.length} file ditemukan.`
+        `Manifest folder JADWAL KELAS diperbarui: ${nextManifest.folders.jadwalKelas.items.length} file ditemukan.`,
       );
     } catch {
       setSyncState("error");
       setSyncError(
-        "Gagal memeriksa manifest Drive lokal. Periksa koneksi jaringan lalu coba lagi."
+        "Gagal memeriksa manifest Drive lokal. Periksa koneksi jaringan lalu coba lagi.",
       );
       onAnnounce("Gagal memeriksa status folder JADWAL KELAS.");
     }
@@ -193,7 +238,7 @@ export function CourseScheduleSection({
     event.preventDefault();
     if (!draftTitle.trim() || !draftDayTime.trim() || !draftLocation.trim()) {
       setDraftFormError(
-        "Nama kegiatan, waktu pelaksanaan, dan lokasi wajib diisi."
+        "Nama kegiatan, waktu pelaksanaan, dan lokasi wajib diisi.",
       );
       return;
     }
@@ -276,7 +321,7 @@ export function CourseScheduleSection({
             >
               {TEAM_MEMBERS.map((member) => {
                 const count = courses.filter(
-                  (c) => c.memberId === member.id
+                  (c) => c.memberId === member.id,
                 ).length;
                 const isSelected = member.id === activeMember.id;
                 return (
@@ -300,9 +345,7 @@ export function CourseScheduleSection({
                         {member.primaryRole}
                       </span>
                     </div>
-                    <span className={styles.memberCountPill}>
-                      {count} MK
-                    </span>
+                    <span className={styles.memberCountPill}>{count} MK</span>
                   </button>
                 );
               })}
@@ -348,7 +391,7 @@ export function CourseScheduleSection({
                       <tbody>
                         {courses.map((item) => {
                           const owner = TEAM_MEMBERS.find(
-                            (m) => m.id === item.memberId
+                            (m) => m.id === item.memberId,
                           );
                           return (
                             <tr key={item.id}>
@@ -392,8 +435,9 @@ export function CourseScheduleSection({
                       Belum ada jadwal mata kuliah untuk {activeMember.name}
                     </h4>
                     <p className={styles.emptyDesc}>
-                      Tambahkan jadwal kuliah {activeMember.name} pada formulir di
-                      bawah ini agar tim mengetahui jam kosong untuk turun ke RW.
+                      Tambahkan jadwal kuliah {activeMember.name} pada formulir
+                      di bawah ini agar tim mengetahui jam kosong untuk turun ke
+                      RW.
                     </p>
                   </div>
                 ) : (
@@ -475,9 +519,7 @@ export function CourseScheduleSection({
                         id="course-mode"
                         value={mode}
                         onChange={(e) =>
-                          setMode(
-                            e.target.value as CourseScheduleItem["mode"]
-                          )
+                          setMode(e.target.value as CourseScheduleItem["mode"])
                         }
                         className={styles.fieldInput}
                       >
@@ -642,23 +684,66 @@ export function CourseScheduleSection({
           )}
 
           {driveItems.length > 0 && (
-            <div className={styles.draftGrid}>
-              {driveItems.map((item) => (
-                <article key={item.id} className={styles.draftCard}>
-                  <h4 className={styles.draftTitle}>{item.name}</h4>
-                  <p className={styles.draftMeta}>
-                    {item.rw ?? "Semua RW"} · {item.modifiedTime}
-                  </p>
-                  <a
-                    href={item.url ?? DRIVE_FOLDERS.jadwalKelas.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.inlineLink}
-                  >
-                    Buka di Google Drive
-                  </a>
-                </article>
-              ))}
+            <div className={styles.galleryGrid}>
+              {driveItems.map((item) => {
+                const thumbSrc =
+                  item.thumbnailUrl?.replace("sz=w1000", "sz=w480") ?? "";
+                const dateLabel = item.modifiedTime
+                  ? item.modifiedTime.slice(0, 10)
+                  : "";
+                return (
+                  <article key={item.id} className={styles.photoCard}>
+                    {thumbSrc ? (
+                      <button
+                        type="button"
+                        className={styles.photoTrigger}
+                        onClick={() => setPreviewFile(item)}
+                        aria-label={`Perbesar jadwal ${item.name}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- Thumbnail eksternal Google Drive memerlukan img langsung */}
+                        <img
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          decoding="async"
+                          src={thumbSrc}
+                          alt={`Jadwal kelas: ${item.name}`}
+                          width={640}
+                          height={480}
+                          className={styles.photoImage}
+                        />
+                      </button>
+                    ) : null}
+                    <div className={styles.photoBody}>
+                      <div className={styles.draftTop}>
+                        <span className={styles.roleTag}>
+                          {item.prodi || item.rw || "JADWAL KELAS"}
+                        </span>
+                        <span className={styles.draftBadge}>
+                          {dateLabel || "Google Drive"}
+                        </span>
+                      </div>
+                      <p className={styles.draftTitle}>{item.name}</p>
+                      <div className={styles.photoFooter}>
+                        <button
+                          type="button"
+                          className={styles.textActionBtn}
+                          onClick={() => setPreviewFile(item)}
+                        >
+                          Lihat penuh
+                        </button>
+                        <a
+                          href={item.url ?? DRIVE_FOLDERS.jadwalKelas.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.textActionBtn}
+                        >
+                          Buka di Drive
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
 
@@ -671,8 +756,8 @@ export function CourseScheduleSection({
                 Folder JADWAL KELAS di Google Drive masih kosong
               </h4>
               <p className={styles.emptyDesc}>
-                Diperiksa langsung via Drive pada {manifest.lastCheckedIso}: belum
-                ada berkas di folder JADWAL KELAS. Anda dapat menambahkan
+                Diperiksa langsung via Drive pada {manifest.lastCheckedIso}:
+                belum ada berkas di folder JADWAL KELAS. Anda dapat menambahkan
                 catatan agenda kelas warga sementara di bawah ini.
               </p>
             </div>
@@ -734,10 +819,7 @@ export function CourseScheduleSection({
                 </div>
 
                 <div className={styles.fieldGroup}>
-                  <label
-                    htmlFor="draft-location"
-                    className={styles.fieldLabel}
-                  >
+                  <label htmlFor="draft-location" className={styles.fieldLabel}>
                     Lokasi Kegiatan
                   </label>
                   <input
@@ -804,6 +886,84 @@ export function CourseScheduleSection({
           )}
         </div>
       </div>
+      {previewFile && (
+        <div
+          className={styles.modalBackdrop}
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewFile(null);
+          }}
+        >
+          <div
+            ref={previewModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schedule-preview-title"
+            className={`${styles.modalDialog} ${styles.lightboxDialog}`}
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <span className={styles.roleTag}>
+                  {previewFile.prodi || previewFile.rw || "JADWAL KELAS"}
+                </span>
+                <h3
+                  id="schedule-preview-title"
+                  className={styles.memberName}
+                  style={{ marginTop: "6px" }}
+                >
+                  {previewFile.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className={styles.iconCloseBtn}
+                onClick={() => setPreviewFile(null)}
+                aria-label="Tutup pratinjau jadwal"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            {previewFile.mimeType?.startsWith("image/") &&
+            previewFile.thumbnailUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- Pratinjau gambar Google Drive eksternal */}
+                <img
+                  referrerPolicy="no-referrer"
+                  src={previewFile.thumbnailUrl.replace(/sz=w\d+/, "sz=w1200")}
+                  alt={`Pratinjau penuh jadwal ${previewFile.name}`}
+                  width={960}
+                  height={720}
+                  className={styles.lightboxImage}
+                />
+              </>
+            ) : (
+              <div className={styles.videoWrap}>
+                <iframe
+                  src={`https://drive.google.com/file/d/${previewFile.id}/preview`}
+                  title={`Pratinjau berkas ${previewFile.name}`}
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                  loading="eager"
+                  className={styles.videoFrame}
+                />
+              </div>
+            )}
+
+            <div className={styles.lightboxControls}>
+              <a
+                href={previewFile.url ?? DRIVE_FOLDERS.jadwalKelas.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.secondaryBtn}
+              >
+                <span>Buka di Google Drive</span>
+                <ExternalArrowIcon />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

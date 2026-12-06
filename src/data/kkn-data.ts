@@ -37,6 +37,7 @@ export interface DriveFileEntry {
   mimeType?: string;
   modifiedTime?: string;
   rw?: RwCode | "Semua RW";
+  prodi?: string;
   url?: string;
   thumbnailUrl?: string;
 }

@@ -531,6 +531,7 @@ function updateModuleTabs_(ss, snapshot) {
 }
 
 const MEDIA_FOLDER_ID = "1KKKq_G4Xd3jeMJHCQxQZwkQMyY43Xn4w";
+const JADWAL_FOLDER_ID = "1Zvxu7g97rHWDNPtM0hU35Moe90nRKAeG";
 
 function collectMedia_(folder, items, depth) {
   const files = folder.getFiles();
@@ -554,6 +555,32 @@ function collectMedia_(folder, items, depth) {
   while (subs.hasNext()) collectMedia_(subs.next(), items, depth + 1);
 }
 
+function collectJadwal_(folder, items, depth, prodiLabel) {
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    const type = f.getMimeType();
+    if (type === "application/vnd.google-apps.folder") continue;
+    const id = f.getId();
+    items.push({
+      id: id,
+      name: f.getName(),
+      mimeType: type,
+      modifiedTime: f.getLastUpdated().toISOString(),
+      rw: "Semua RW",
+      prodi: prodiLabel || "",
+      url: "https://drive.google.com/file/d/" + id + "/view",
+      thumbnailUrl: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1000",
+    });
+  }
+  if (depth >= 5) return;
+  const subs = folder.getFolders();
+  while (subs.hasNext()) {
+    const sub = subs.next();
+    collectJadwal_(sub, items, depth + 1, sub.getName());
+  }
+}
+
 function listMedia_() {
   const items = [];
   collectMedia_(DriveApp.getFolderById(MEDIA_FOLDER_ID), items, 0);
@@ -563,10 +590,33 @@ function listMedia_() {
   return items;
 }
 
+function listJadwal_() {
+  const items = [];
+  collectJadwal_(DriveApp.getFolderById(JADWAL_FOLDER_ID), items, 0, "");
+  items.sort(function (a, b) {
+    return a.modifiedTime < b.modifiedTime ? 1 : -1;
+  });
+  return items;
+}
+
 function doGet(e) {
-  if (e && e.parameter && e.parameter.action === "media") {
+  const action = e && e.parameter ? e.parameter.action : "";
+  if (action === "media") {
     return ContentService.createTextOutput(
       JSON.stringify({ items: listMedia_() })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (action === "jadwal") {
+    return ContentService.createTextOutput(
+      JSON.stringify({ items: listJadwal_() })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (action === "drive") {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        dokumentasi: listMedia_(),
+        jadwalKelas: listJadwal_(),
+      })
     ).setMimeType(ContentService.MimeType.JSON);
   }
   const ss = getSpreadsheet_();
